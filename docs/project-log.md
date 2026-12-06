@@ -1,10 +1,11 @@
 # Project log
 
-## 2026-12-06 — Drive references implementation prepared
+## 2026-12-06 — Drive references merged; owner setup pending
 
-- Added owner-driven Google Picker flow to select the existing dedicated root, create per-book folders, and link Drive files. The app stores Drive IDs/metadata only; document contents stay in Drive, and access tokens are held in memory only.
+- Implemented owner-driven Google Picker flow to select the existing dedicated root, create per-book folders, and link Drive files. The app stores Drive IDs/metadata only; document contents stay in Drive, and access tokens are held in memory only.
 - Added the three public Google browser settings to `.env.example` and owner setup instructions for Google Cloud, Supabase, and Cloudflare Pages.
-- No Google consent, Supabase provider change, hosting variable, or deployment was performed in this work. End-to-end Drive use remains pending the owner-side checklist in `docs/roadmap.md`.
+- PR #16 merged after local lint/build and GitHub Foundation checks passed. The public Cloudflare site responds and now serves the Drive folder controls.
+- No Google consent, Supabase provider change, or hosting variable was configured. End-to-end Google/Drive consent remains pending issue #17 and the owner checklist in `docs/roadmap.md`.
 - Used the supplied social image already present at `public/social-preview.png`; no duplicate media file was added.
 
 ## 2026-12-06
@@ -39,7 +40,7 @@
 - Created the dedicated Google Cloud project `Bright Mindful KDP Studio` (`bright-mindful-kdp-studio`) in the owner’s second Google account. The existing Gemini project was left untouched. The Drive API/OAuth consent and OAuth client are not yet configured. The empty Drive root folder `Bright Mindful Pages KDP Studio` was created in `net2outlawzz@gmail.com`; no existing files were opened, moved, renamed, or shared.
 - The Supabase connector still does not expose project `ehrydejzjsuenuupbqtv`: the connected `net2outlawzz@gmail.com` link lists only the unrelated `Brandex-Client-Ledger` project. No Supabase configuration was changed. The owner needs to reconnect the Supabase connector to the account/organization that owns the Studio project.
 - PR #12 updated the setup docs to reflect the new Google Cloud project and owner steps; PR #13 recorded the social-preview upload and clarified setup status. Both passed GitHub Actions and Cloudflare preview before merge; latest main is `5096415`.
-- Next: enable the Drive API (review and accept any Google terms yourself), configure Google consent/OAuth client, reconnect Supabase to the Studio project, set the Google provider and redirect allowlists, then implement and verify Drive file references. Keep secrets, tokens, reset links, and the private folder ID out of chat and GitHub. Scheduled automation stays deferred.
+- Next: finish Google owner setup tracked in issue #17, then verify Google sign-in, Drive consent, root selection, per-book folders, and file linking end to end. Keep secrets, tokens, reset links, and the private folder ID out of chat and GitHub. Scheduled automation stays deferred.
 
 ## Recovery reminder
 
