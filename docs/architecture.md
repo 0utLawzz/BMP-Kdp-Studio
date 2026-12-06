@@ -26,15 +26,11 @@ Only build features on the tables that are needed. Avoid adding team/role abstra
 
 Provision the owner in Supabase Auth, then add that Auth user UUID to `studio_owners`. Keep public sign-up disabled. Email/password recovery uses a reset link sent to the verified mailbox; recovery requires access to that mailbox and the Supabase dashboard as fallback. Keep Google account recovery methods current. Google identity sign-in only provides identity; Drive needs separate consent. OAuth consent must identify the app, request the smallest scopes, and use the correct deployed redirect URL. Google may require test-user setup or verification depending on requested scopes and audience.
 
-## Google Drive setup (future, owner-run)
+## Google sign-in and Drive setup (owner-run)
 
-1. Create a dedicated Google Cloud project and enable Google Drive API.
-2. Configure the OAuth consent screen, owner contact, app name, and test user.
-3. Create a web OAuth client; use exact Supabase callback URL and the Studio’s exact origin/redirect allowlist.
-4. Add provider credentials to Supabase Auth settings, never to GitHub or a `VITE_` variable.
-5. Create a new root folder named `Bright Mindful Pages KDP Studio` and note the folder ID privately.
-6. Request `drive.file` where the chosen create/picker flow permits it. Revisit the scope if access to pre-existing files is required; broader scopes can trigger Google verification requirements.
-7. Create per-book folders under the dedicated root and store returned Drive file IDs in `drive_files`.
+The dedicated Google Cloud project `Bright Mindful KDP Studio` has been created in the owner’s second Google account. The existing Gemini project was left untouched. Remaining steps are to enable Google Drive API, configure the OAuth consent screen and test user, create an OAuth web client, and add the Google provider in the correct Supabase project. The exact Supabase callback URL must come from that project’s Auth provider screen; do not guess it.
+
+Keep Google identity sign-in and Drive file permission as distinct consent purposes. Whether the selected Supabase/Google flow needs one OAuth client or separate clients must be confirmed during implementation; do not add Drive scopes to sign-in without making the requested access clear. The Drive feature should request `drive.file` where supported. Use the dedicated root folder `Bright Mindful Pages KDP Studio`, create per-book folders, and store stable Drive file IDs in `drive_files`. Avoid broader Drive scopes unless a required feature cannot work with `drive.file`; broader scopes can require Google verification. Never share OAuth secrets, refresh/access tokens, or reset links in chat or source control.
 
 ## Import and recovery
 
