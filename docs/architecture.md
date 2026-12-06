@@ -8,7 +8,7 @@ Status: approved direction; Phase 1 is being prepared.
 - Private web app: React + Vite + TypeScript.
 - Supabase Auth and PostgreSQL hold identity and structured records.
 - Google Drive is the primary home for book documents. A new dedicated root folder will contain per-book folders; records retain Drive IDs.
-- Vercel is the chosen static hosting target. Confirm account and commercial-use terms before deploying; choose a paid plan if required.
+- Vercel is the chosen static hosting target. The connected account is on Hobby, which Vercel restricts to personal/non-commercial use; this publishing studio requires an eligible Pro/Enterprise plan before deployment.
 - New private GitHub repository; no old repository is presumed to be the source.
 - Single owner at first, email/password and Google login, no public sign-up or team roles.
 - SelfPub Go is a workflow inspiration and potential manual research source. No API is assumed.
@@ -46,3 +46,4 @@ Export database dumps regularly with Supabase CLI and keep them outside Supabase
 ## Hosting
 
 Vercel serves the static SPA; Supabase remains the data/auth service. No server API is required for the Phase 1 shell. Before deployment, check the current Vercel plan terms, use eligibility, build limits, and whether the publishing business use requires a paid plan. Do not put privileged credentials in `VITE_` environment variables.
+
