@@ -11,7 +11,7 @@
 - Current app includes sign-in/recovery UI, owner bookshelf, create/search book, update stage, linked source notes and manual keyword observations with archive/restore. Google sign-in code is present; Google provider still needs configuration in Supabase.
 - Repo metadata is updated. The user-supplied 1280×640 brand image is in `public/social-preview.png`, included in README, and uploaded as the GitHub Social preview; the preview was verified in repository settings.
 - Current changes correct stale hosting/privacy documentation, add the project roadmap, and clarify Phase 1 status and owner setup steps.
-- Owner setup still needed before Drive: enable the Drive API, configure OAuth consent/client, connect the Google provider in Supabase, set the deployed redirect URL, and create a new dedicated Drive root folder. The dedicated Google Cloud project now exists. No Drive files or folders have been changed.
+- Owner setup still needed before Drive integration: enable the Drive API, configure OAuth consent/client, connect the Google provider in Supabase, and set the deployed redirect URL. The dedicated empty root folder was created in the second Google account; existing Drive files and folders were left unchanged.
 - No old records were imported. No ads/promotions, scheduled automation, AI integrations, or SelfPub Go API assumptions.
 - Checks previously passed on foundation: lint, TypeScript/Vite production build, CI smoke test. Re-run lint/typecheck/build for current code changes before merge; do not run destructive integration steps against live data.
 - Implemented the first Phase 2 slice: per-book research notes with source, optional link, finding, and date; also invalidate stale book/research requests on auth transitions.
@@ -29,14 +29,15 @@
 - Manual CSV reports merged at `77ca850` after CI passed; export includes active books, research notes, and checklist items and escapes spreadsheet formula prefixes.
 - PR #10 downloadable AI research prompt merged at `f4410cd` after CI and Cloudflare preview passed. The prompt stays local until the owner chooses to use it with an outside AI service; no provider key or API cost is required.
 - PR #11 book editing and soft archive/restore merged to `main` at `0b87548` after CI passed. The live bookshelf keeps archived books in a separate recoverable view.
-- Created the dedicated Google Cloud project `Bright Mindful KDP Studio` (`bright-mindful-kdp-studio`) in the owner’s second Google account. The existing Gemini project was left untouched. The Drive API/OAuth consent and OAuth client are not yet configured, and no Drive folder has been created.
-- The Supabase connector currently returns permission denied for the supplied project under connected account links. No Supabase configuration was changed in this batch. Reconnect it to the account that owns the project if setup should continue through this chat.
-- PR #12 updated the setup docs to reflect the new Google Cloud project and the owner steps still pending; GitHub Actions and the Cloudflare preview both passed before merge at `dedbd14`.
-- Next: confirm the Drive API is enabled; configure Google consent and identity sign-in; regain Supabase project access; create the dedicated Drive folder; then implement and verify Drive references. Do not send secrets, tokens, reset links, or private folder IDs in chat. Scheduled automation stays deferred.
+- Created the dedicated Google Cloud project `Bright Mindful KDP Studio` (`bright-mindful-kdp-studio`) in the owner’s second Google account. The existing Gemini project was left untouched. The Drive API/OAuth consent and OAuth client are not yet configured. The empty Drive root folder `Bright Mindful Pages KDP Studio` was created in `net2outlawzz@gmail.com`; no existing files were opened, moved, renamed, or shared.
+- The Supabase connector still does not expose project `ehrydejzjsuenuupbqtv`: the connected `net2outlawzz@gmail.com` link lists only the unrelated `Brandex-Client-Ledger` project. No Supabase configuration was changed. The owner needs to reconnect the Supabase connector to the account/organization that owns the Studio project.
+- PR #12 updated the setup docs to reflect the new Google Cloud project and owner steps; PR #13 recorded the social-preview upload and clarified setup status. Both passed GitHub Actions and Cloudflare preview before merge; latest main is `5096415`.
+- Next: enable the Drive API (review and accept any Google terms yourself), configure Google consent/OAuth client, reconnect Supabase to the Studio project, set the Google provider and redirect allowlists, then implement and verify Drive file references. Keep secrets, tokens, reset links, and the private folder ID out of chat and GitHub. Scheduled automation stays deferred.
 
 ## Recovery reminder
 
 Keep independent database exports and Drive copies. Supabase Free may pause inactive projects and has no automatic backup service. See `docs/architecture.md` for the manual recovery outline.
+
 
 
 
