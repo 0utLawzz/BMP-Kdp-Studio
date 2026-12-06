@@ -82,6 +82,8 @@ h1 { max-width: 760px; margin: 0; color: var(--ink); font-family: Impact, "Arial
 .research-note p { margin: 7px 0; color: #444353; font-size: 11px; line-height: 1.45; white-space: pre-wrap; }
 .research-note a { color: var(--violet); font-weight: 700; text-decoration: underline; overflow-wrap: anywhere; }
 .research-note time { color: #656475; font-family: "DM Mono", Consolas, monospace; font-size: 8px; text-transform: uppercase; }
+.archive-research { display: block; margin: 8px 0 0; font-size: 8px; }
+.archived-toggle { margin: 4px 0 10px; font-size: 8px; }
 .research-source { font-family: "DM Mono", Consolas, monospace; font-size: 9px !important; }
 .research-form { display: grid; gap: 9px; margin-top: 13px; }
 .research-form label { display: block; color: #585767; font-family: "DM Mono", Consolas, monospace; font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
@@ -99,5 +101,6 @@ h1 { max-width: 760px; margin: 0; color: var(--ink); font-family: Impact, "Arial
 @media (max-width: 850px) { .book-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stat-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 600px) { .topbar { min-height: 60px; padding-inline: 14px; } .brand { gap: 8px; font-size: 11px; } .brand-mark { width: 30px; height: 30px; } .environment { padding: 5px 6px; font-size: 7px; } .topbar-actions { gap: 8px; } .sign-out-button { padding: 7px; font-size: 8px; } .welcome { padding-top: 78px; } .intro { font-size: 14px; } .auth-card { padding: 21px; } .workspace { padding-top: 34px; } .workspace-heading { align-items: flex-start; flex-direction: column; gap: 18px; } .workspace-heading h1 { font-size: clamp(42px, 12vw, 62px); } .add-book-button { width: 100%; } .stat-card { min-height: 95px; padding: 13px; } .stat-card strong { font-size: 34px; } .books-heading { align-items: stretch; flex-direction: column; gap: 12px; } .search-field { width: 100%; } .book-grid { grid-template-columns: 1fr; } .book-form { padding: 18px; } .form-grid { grid-template-columns: 1fr; } .notes-field { grid-column: auto; } .form-footer { align-items: stretch; flex-direction: column; } .form-footer .primary-button { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }
+
 
 
