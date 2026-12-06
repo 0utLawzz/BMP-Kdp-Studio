@@ -28,7 +28,10 @@
 - Restore batch passed `npm run lint`, `npm run build`, `npm test` (the existing smoke test), and `git diff --check` locally; PR #8 merged at `b938e28`, GitHub Actions and the Cloudflare preview deployment passed.
 - Manual CSV reports merged at `77ca850` after CI passed; export includes active books, research notes, and checklist items and escapes spreadsheet formula prefixes.
 - PR #10 downloadable AI research prompt merged at `f4410cd` after CI and Cloudflare preview passed. The prompt stays local until the owner chooses to use it with an outside AI service; no provider key or API cost is required.
-- Current batch adds editing and soft archive/restore for book records. After this, Drive references are the next major phase, pending Google Cloud consent and the dedicated folder. Scheduled automation stays deferred.
+- PR #11 book editing and soft archive/restore merged to `main` at `0b87548` after CI passed. The live bookshelf keeps archived books in a separate recoverable view.
+- Created the dedicated Google Cloud project `Bright Mindful KDP Studio` (`bright-mindful-kdp-studio`) in the owner’s second Google account. The existing Gemini project was left untouched. The Drive API/OAuth consent and OAuth client are not yet configured, and no Drive folder has been created.
+- The Supabase connector currently returns permission denied for the supplied project under connected account links. No Supabase configuration was changed in this batch. Reconnect it to the account that owns the project if setup should continue through this chat.
+- Next: confirm the Drive API is enabled; configure Google consent and identity sign-in; regain Supabase project access; create the dedicated Drive folder; then implement and verify Drive references. Do not send secrets, tokens, reset links, or private folder IDs in chat. Scheduled automation stays deferred.
 
 ## Recovery reminder
 
