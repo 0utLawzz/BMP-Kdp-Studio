@@ -16,13 +16,15 @@
 - Checks previously passed on foundation: lint, TypeScript/Vite production build, CI smoke test. Re-run lint/typecheck/build for current code changes before merge; do not run destructive integration steps against live data.
 - Implemented the first Phase 2 slice: per-book research notes with source, optional link, finding, and date; also invalidate stale book/research requests on auth transitions.
 - Research notes and docs merged on `main` at `1ec73b6` (PR #2, CI passed). Archive/restore merged at `f21c11c` (PR #3, CI passed).
-- Manual keyword observations use `research_records.record_type='keyword_observation'` and existing `evidence` JSONB within the owner RLS boundary; no new table/migration was needed.
+- Manual keyword observations use `research_records.record_type='keyword_observation'` and existing `evidence` JSONB within the owner RLS boundary; no new table/migration was needed. The UI compares the latest observation with the prior position for the same phrase.
 - `npm run lint`, `npm run build`, and existing `npm test` passed locally for the archive feature. Live app returned HTTP 200 after research deploy; no test rows were inserted into owner production data.
 - Community guidance files were added locally: `CONTRIBUTING.md`, `SECURITY.md`, issue templates, and PR template. No license is chosen; public visibility does not grant reuse rights.
-- Next: submit the keyword observation and community-guidance batch for CI and merge; then continue Drive after owner OAuth steps and add comparisons/reporting. Schedule automation remains deferred.
+- PR #4 merged at `43ace78` after CI passed, adding manual keyword observations and community guidance. GitHub's private vulnerability reporting setting and a license selection remain owner decisions.
+- Next: package the position comparison, then add manual book tasks/checklists. Drive integration still needs Google Cloud OAuth and the owner-created root folder. Schedule automation remains deferred.
 
 ## Recovery reminder
 
 Keep independent database exports and Drive copies. Supabase Free may pause inactive projects and has no automatic backup service. See `docs/architecture.md` for the manual recovery outline.
+
 
 

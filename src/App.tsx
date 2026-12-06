@@ -170,6 +170,19 @@ function App() {
     published: books.filter((book) => book.status === 'published').length,
   }), [books])
 
+  const keywordComparisons = useMemo(() => {
+    if (researchKind !== 'keyword_observation') return []
+    const groups = new Map<string, ResearchRecord[]>()
+    for (const record of researchRecords) {
+      const key = record.title.trim().toLowerCase()
+      groups.set(key, [...(groups.get(key) ?? []), record])
+    }
+    return [...groups.values()].map((observations) => {
+      const ordered = [...observations].sort((a, b) => Date.parse(b.researched_at) - Date.parse(a.researched_at))
+      return { latest: ordered[0], previous: ordered[1] }
+    })
+  }, [researchKind, researchRecords])
+
   const handlePasswordSignIn = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!supabase) return
@@ -452,6 +465,13 @@ function App() {
                   <time dateTime={record.researched_at}>{new Date(record.researched_at).toLocaleDateString()}</time>
                   <button className="text-button archive-research" type="button" onClick={() => void handleArchiveResearch(record)}>{record.archived_at ? 'Restore note' : 'Archive note'}</button>
                 </article>) : <p>No saved notes yet. Add the source and what you found below.</p>}
+                {!researchLoading && researchKind === 'keyword_observation' && keywordComparisons.some((comparison) => comparison.previous) && <div className="keyword-summary"><strong>Since your last check</strong>{keywordComparisons.filter((comparison) => comparison.previous).map(({ latest, previous }) => {
+                  const currentPosition = latest.evidence?.observed_position
+                  const previousPosition = previous?.evidence?.observed_position
+                  const difference = typeof currentPosition === 'number' && typeof previousPosition === 'number' ? previousPosition - currentPosition : null
+                  const summary = difference === null ? 'Position not recorded for both checks' : difference > 0 ? `Up ${difference} ${difference === 1 ? 'place' : 'places'}` : difference < 0 ? `Down ${Math.abs(difference)} ${Math.abs(difference) === 1 ? 'place' : 'places'}` : 'No position change'
+                  return <p key={latest.id}><span>{latest.title}</span>{summary} · {new Date(latest.researched_at).toLocaleDateString()}</p>
+                })}</div>}
                 {researchError && <p className="inline-error" role="alert">{researchError}</p>}
                 <button className="text-button archived-toggle" type="button" onClick={() => void handleLoadResearch(book, !showArchivedResearch)}>{showArchivedResearch ? 'Show active notes' : 'View archived notes'}</button>
                 <form className="research-form" onSubmit={(event) => void handleCreateResearch(event)}>
@@ -494,6 +514,7 @@ function App() {
 }
 
 export default App
+
 
 
 
