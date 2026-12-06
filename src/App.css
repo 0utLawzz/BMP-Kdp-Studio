@@ -98,6 +98,14 @@ h1 { max-width: 760px; margin: 0; color: var(--ink); font-family: Impact, "Arial
 .research-form input:focus, .research-form textarea:focus { outline: 2px solid var(--violet); outline-offset: 1px; }
 .research-form textarea { resize: vertical; }
 .research-form .secondary-button { width: 100%; font-size: 9px; }
+.task-panel { margin-top: 14px; padding-top: 13px; border-top: 2px solid var(--ink); }
+.task-panel h4 { margin: 0 0 11px; color: var(--ink); font-family: "DM Mono", Consolas, monospace; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+.task-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 8px; align-items: center; margin-bottom: 8px; padding: 9px; border: 1.5px solid var(--ink); background: #fffdf6; }
+.task-row label { display: flex; align-items: flex-start; gap: 8px; color: var(--ink); font-size: 11px; line-height: 1.4; }
+.task-row input[type="checkbox"] { width: 15px; height: 15px; min-height: 0; margin: 0; accent-color: var(--violet); }
+.task-row time { color: #656475; font-family: "DM Mono", Consolas, monospace; font-size: 8px; }
+.task-row .archive-research { grid-column: 1 / -1; justify-self: end; }
+.task-done { color: #666; text-decoration: line-through; }
 .empty-state { display: flex; min-height: 232px; flex-direction: column; align-items: center; justify-content: center; padding: 28px; border: 2px dashed #8c8999; background: #fffdf6aa; text-align: center; }
 .empty-state h3 { margin: 12px 0 5px; color: var(--ink); font-family: Impact, "Arial Narrow", sans-serif; font-size: 25px; font-weight: 400; text-transform: uppercase; }
 .empty-state p { max-width: 430px; margin: 0 0 19px; color: #535263; font-size: 13px; line-height: 1.55; }
@@ -108,6 +116,7 @@ h1 { max-width: 760px; margin: 0; color: var(--ink); font-family: Impact, "Arial
 @media (max-width: 850px) { .book-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stat-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 600px) { .topbar { min-height: 60px; padding-inline: 14px; } .brand { gap: 8px; font-size: 11px; } .brand-mark { width: 30px; height: 30px; } .environment { padding: 5px 6px; font-size: 7px; } .topbar-actions { gap: 8px; } .sign-out-button { padding: 7px; font-size: 8px; } .welcome { padding-top: 78px; } .intro { font-size: 14px; } .auth-card { padding: 21px; } .workspace { padding-top: 34px; } .workspace-heading { align-items: flex-start; flex-direction: column; gap: 18px; } .workspace-heading h1 { font-size: clamp(42px, 12vw, 62px); } .add-book-button { width: 100%; } .stat-card { min-height: 95px; padding: 13px; } .stat-card strong { font-size: 34px; } .books-heading { align-items: stretch; flex-direction: column; gap: 12px; } .search-field { width: 100%; } .book-grid { grid-template-columns: 1fr; } .book-form { padding: 18px; } .form-grid { grid-template-columns: 1fr; } .notes-field { grid-column: auto; } .form-footer { align-items: stretch; flex-direction: column; } .form-footer .primary-button { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }
+
 
 
 

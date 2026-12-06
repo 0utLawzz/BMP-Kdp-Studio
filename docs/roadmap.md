@@ -16,9 +16,9 @@ React/Vite/TypeScript app shell, Supabase authentication and owner allowlist, RL
 
 Build Drive consent and file/folder references after the owner configures Google Cloud OAuth and creates the dedicated Studio root folder. The owner must have their Google account available for consent. Until then, the rest of the Studio works without file syncing.
 
-## Phase 4 — Planning helpers
+## Phase 4 — Planning helpers: first slice implemented
 
-Add lightweight tasks and publishing checklist tools after the research workspace is stable. The owner still creates, writes, formats, and publishes books manually. No ads or promotions.
+Available now: per-book production checklist items with optional due date, complete/undo, and archive/restore. The owner still creates, writes, formats, and publishes books manually. Later add simple manual report export. No ads or promotions.
 
 ## Phase 5 — AI-assisted research and reporting
 
@@ -40,6 +40,7 @@ Only after the manual workflow is useful: add opt-in AI assistance for research 
 5. Tell the developer “Google sign-in and Drive setup are ready.” We’ll verify the OAuth flow and then implement Drive references using the narrowest practical permission.
 
 If any step displays an error, send a screenshot with secrets and tokens hidden. Never paste OAuth secrets, reset links, access tokens, or service-role keys into chat or GitHub.
+
 
 
 

@@ -11,7 +11,7 @@ The project starts fresh. It does not reuse the previous 15-book dataset or KDP 
 - Live app: [bmp-kdp-studio.pages.dev](https://bmp-kdp-studio.pages.dev/)
 - Hosting: Cloudflare Pages, connected to GitHub `main` for builds.
 - Authentication and data: Supabase Auth and Postgres with owner-only row-level security.
-- Current features: sign in, view/search the bookshelf, create a book idea, change its stage, add/view research notes, manually record keyword checks and compare prior positions, and archive/restore research records.
+- Current features: sign in, view/search the bookshelf, create a book idea, change its stage, add/view research notes, manually record keyword checks and compare prior positions, and manage per-book production checklist items.
 - Next: dedicated book details, archive/restore, then carefully scoped keyword observations and reports.
 - Google Drive integration is not configured yet. Do not expect documents to sync until the owner completes the setup steps in [`docs/roadmap.md`](docs/roadmap.md).
 
@@ -42,6 +42,7 @@ Before publishing code, run `npm run lint`, `npx tsc -b`, and `npm run build`. G
 - No data from the former KDP Hub or its 15 books has been imported.
 
 See [`docs/architecture.md`](docs/architecture.md), [`docs/roadmap.md`](docs/roadmap.md), and [`docs/project-log.md`](docs/project-log.md) for decisions, recovery notes, and progress. Contribution and security guidance is in [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`SECURITY.md`](SECURITY.md).
+
 
 
 

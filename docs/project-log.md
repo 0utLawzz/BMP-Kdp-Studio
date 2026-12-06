@@ -20,11 +20,14 @@
 - `npm run lint`, `npm run build`, and existing `npm test` passed locally for the archive feature. Live app returned HTTP 200 after research deploy; no test rows were inserted into owner production data.
 - Community guidance files were added locally: `CONTRIBUTING.md`, `SECURITY.md`, issue templates, and PR template. No license is chosen; public visibility does not grant reuse rights.
 - PR #4 merged at `43ace78` after CI passed, adding manual keyword observations and community guidance. GitHub's private vulnerability reporting setting and a license selection remain owner decisions.
-- Next: package the position comparison, then add manual book tasks/checklists. Drive integration still needs Google Cloud OAuth and the owner-created root folder. Schedule automation remains deferred.
+- Keyword position comparison merged at `719aba4` after CI passed (PR #5).
+- Per-book manual production checklist is the next local batch, using existing `tasks` table with RLS; no schema migration planned.
+- Next: merge checklist after CI; then continue Drive after owner OAuth steps. Manual report export and AI support remain later phases; schedule automation stays deferred.
 
 ## Recovery reminder
 
 Keep independent database exports and Drive copies. Supabase Free may pause inactive projects and has no automatic backup service. See `docs/architecture.md` for the manual recovery outline.
+
 
 
 
