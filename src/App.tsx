@@ -96,6 +96,8 @@ function App() {
       researchBookIdRef.current = null
       researchLoadIdRef.current += 1
       setBooksLoading(false)
+      setResearchLoading(false)
+      setResearchError('')
     }
     const verifyOwner = async (run: number) => {
       const { data: { session } } = await client.auth.getSession()
@@ -308,6 +310,16 @@ function App() {
     event.preventDefault()
     if (!supabase || !researchBookId || !ownerIdRef.current) return
     const ownerId = ownerIdRef.current
+    const sourceUrlValue = researchUrl.trim()
+    if (sourceUrlValue) {
+      try {
+        const parsedSourceUrl = new URL(sourceUrlValue)
+        if (!['https:', 'http:'].includes(parsedSourceUrl.protocol)) throw new Error('Unsupported source protocol')
+      } catch {
+        setResearchError('Enter a valid web link beginning with http:// or https://.')
+        return
+      }
+    }
     setBusy(true)
     setResearchError('')
     const { error } = await supabase.from('research_records').insert({
@@ -316,7 +328,7 @@ function App() {
       record_type: 'source_note',
       title: researchTitle.trim(),
       source_name: researchSource.trim() || null,
-      source_url: researchUrl.trim() || null,
+      source_url: sourceUrlValue || null,
       finding: researchFinding.trim(),
     })
     if (ownerIdRef.current !== ownerId) {
