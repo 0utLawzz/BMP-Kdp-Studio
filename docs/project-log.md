@@ -1,5 +1,12 @@
 # Project log
 
+## 2026-12-06 — Drive references implementation prepared
+
+- Added owner-driven Google Picker flow to select the existing dedicated root, create per-book folders, and link Drive files. The app stores Drive IDs/metadata only; document contents stay in Drive, and access tokens are held in memory only.
+- Added the three public Google browser settings to `.env.example` and owner setup instructions for Google Cloud, Supabase, and Cloudflare Pages.
+- No Google consent, Supabase provider change, hosting variable, or deployment was performed in this work. End-to-end Drive use remains pending the owner-side checklist in `docs/roadmap.md`.
+- Used the supplied social image already present at `public/social-preview.png`; no duplicate media file was added.
+
 ## 2026-12-06
 
 - Approved stack: React + Vite + TypeScript, Supabase Auth/Postgres, Google Drive, GitHub, free-first static hosting. User selected Cloudflare Pages after Vercel Pro was unaffordable.
@@ -37,6 +44,7 @@
 ## Recovery reminder
 
 Keep independent database exports and Drive copies. Supabase Free may pause inactive projects and has no automatic backup service. See `docs/architecture.md` for the manual recovery outline.
+
 
 
 

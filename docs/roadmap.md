@@ -13,9 +13,11 @@ React/Vite/TypeScript app shell, Supabase authentication and owner allowlist, RL
 - Manual entry only; there is no automatic Amazon/SelfPub Go scraping.
 - Later: dedicated book detail view and downloadable/simple reports across dated keyword observations.
 
-## Phase 3 — Drive and file references: owner setup needed
+## Phase 3 — Drive and file references: code ready; owner setup needed
 
-Build Drive consent and file/folder references after Google Cloud OAuth and the Supabase provider/redirect setup are complete. The empty dedicated Studio root folder already exists in the owner’s second Google account. The owner must be available to grant Drive consent. Until then, the rest of the Studio works without file syncing.
+Available: select the dedicated root folder in Google Picker, create a per-book folder, and link Drive files to a book. The app stores only file metadata/IDs in Supabase; document contents remain in Drive. It requests Google's `drive.file` scope and keeps the access token in memory only. The empty dedicated Studio root folder already exists in the owner’s second Google account.
+
+Owner setup is still required before these controls work: enable the Drive API and Google Picker API, configure a Google OAuth web client and consent screen, enable the Google provider in the correct Supabase project, and add the three public Drive settings to Cloudflare Pages. Google identity sign-in and Drive access remain separate consent requests. The Supabase connector currently cannot access the supplied project; reconnect it to the second account if you want the provider setup completed through this chat.
 
 ## Phase 4 — Planning and recovery helpers: first slices implemented
 
@@ -39,13 +41,15 @@ Keep downloaded JSON backups in a private place outside the app. Restore adds re
 
 ## Owner steps when ready for Google Drive
 
-1. The dedicated Google Cloud project `Bright Mindful KDP Studio` already exists in the second Google account. Select that project and enable the Drive API. If Google shows a required Terms acceptance, review and accept it yourself.
-2. Configure the OAuth consent screen with the Studio name, owner contact, and your account as a test user; keep the app in testing while it is owner-only.
-3. In Supabase Auth, enable Google provider and use a Google OAuth web client. Copy the exact callback URL from Supabase into Google Cloud, and add the deployed app URL to Supabase redirect allowlists. The Supabase connector currently cannot access the supplied project, so reconnect it to the second account if you want the setup completed through this chat.
-4. The new empty Drive folder `Bright Mindful Pages KDP Studio` has been created. Keep its folder ID private. Direct Drive consent is separate from Google sign-in; approve only the `drive.file` permission when the flow asks, if it supports the required create/picker behavior.
-5. Never send client secrets, tokens, reset links, or private folder IDs in chat. Once provider setup is complete, say “Google sign-in and Drive setup are ready”; then Drive references can be implemented and checked.
+1. In the existing Google Cloud project `Bright Mindful KDP Studio` on the second account, enable **Google Drive API** and **Google Picker API**. If Google shows Terms, review and accept them yourself.
+2. Configure the Google Auth consent screen with the Studio name and owner account as a test user; keep it in testing while it is owner-only. Create a **Web application** OAuth client with the app's authorized JavaScript origin `https://bmp-kdp-studio.pages.dev` and the exact Supabase callback URL shown in Supabase Auth → Google provider. Do not guess the callback. Use this client ID for the browser Drive setting and its client ID/secret for Supabase's Google provider. Keep the client secret only in Supabase.
+3. In Supabase Auth, enable Google provider with the client ID and secret. Add `https://bmp-kdp-studio.pages.dev/**` to the allowed redirect URLs. The Supabase connector currently cannot access the supplied project; reconnect it to the second account if you want provider setup completed through this chat.
+4. Create a browser API key. Restrict websites to `https://bmp-kdp-studio.pages.dev/*` and `https://docs.google.com/*`; restrict APIs to Google Picker API and Drive API. Add these public settings in Cloudflare Pages → project → Settings → Variables and Secrets, for Production and Preview as appropriate: `VITE_GOOGLE_CLIENT_ID`, `VITE_GOOGLE_API_KEY`, `VITE_GOOGLE_CLOUD_PROJECT_NUMBER` (the Cloud project number, not its name or ID). Redeploy after saving.
+5. In the app, choose the existing folder named `Bright Mindful Pages KDP Studio`. The picker selection grants this app access to the selected folder under the narrow `drive.file` scope. Then create a folder for a book and link files. If a Drive action succeeds but saving its link fails, use the picker to link that existing item again.
+6. Never send client secrets, tokens, reset links, or the private folder ID in chat. If you see an error, share a screenshot with credentials and account details hidden.
 
 If any step displays an error, send a screenshot with secrets and tokens hidden. Never paste OAuth secrets, reset links, access tokens, or service-role keys into chat or GitHub.
+
 
 
 

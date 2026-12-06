@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { supabase, supabaseConfigured } from './lib/supabase'
+import { createDriveFolder, driveConfigured, pickDriveItem, prepareDrive } from './lib/googleDrive'
 import './App.css'
 
 type BookStatus = 'idea' | 'research' | 'ready' | 'drafting' | 'formatting' | 'published'
@@ -30,6 +31,16 @@ type BookTask = {
   title: string
   status: string
   due_at: string | null
+  archived_at: string | null
+}
+type DriveFile = {
+  id: string
+  book_id: string | null
+  drive_file_id: string
+  parent_folder_id: string | null
+  name: string
+  mime_type: string | null
+  web_view_link: string | null
   archived_at: string | null
 }
 type BackupBook = Pick<Book, 'title' | 'status' | 'notes' | 'created_at' | 'updated_at' | 'archived_at'>
@@ -94,12 +105,22 @@ function App() {
   const [taskTitle, setTaskTitle] = useState('')
   const [taskDueDate, setTaskDueDate] = useState('')
   const [showArchivedTasks, setShowArchivedTasks] = useState(false)
+  const [driveFiles, setDriveFiles] = useState<DriveFile[]>([])
+  const [driveReady, setDriveReady] = useState(false)
+  const [driveBookId, setDriveBookId] = useState<string | null>(null)
+  const [driveMessage, setDriveMessage] = useState('')
+  const [driveBusy, setDriveBusy] = useState(false)
   const ownerIdRef = useRef<string | null>(null)
   const bookLoadIdRef = useRef(0)
   const researchLoadIdRef = useRef(0)
   const researchBookIdRef = useRef<string | null>(null)
   const taskLoadIdRef = useRef(0)
   const authRunRef = useRef(0)
+
+  useEffect(() => {
+    if (!driveConfigured) return
+    void prepareDrive().then(() => setDriveReady(true)).catch(() => setDriveReady(false))
+  }, [])
 
   const loadBooks = async (ownerId = ownerIdRef.current, includeArchived = false) => {
     if (!supabase || !ownerId) return
@@ -121,6 +142,79 @@ function App() {
     setBooksLoading(false)
   }
 
+  const loadDriveFiles = async (ownerId = ownerIdRef.current) => {
+    if (!supabase || !ownerId) return
+    const { data, error } = await supabase.from('drive_files')
+      .select('id,book_id,drive_file_id,parent_folder_id,name,mime_type,web_view_link,archived_at')
+      .eq('owner_id', ownerId)
+      .is('archived_at', null)
+    if (ownerIdRef.current !== ownerId) return
+    if (error) setDriveMessage('Drive links could not load. Refresh the page and try again.')
+    else setDriveFiles((data ?? []) as DriveFile[])
+  }
+
+  const saveDriveFile = async (file: { id: string; name: string; mimeType: string; webViewLink: string; parentId: string | null }, bookId: string | null) => {
+    if (!supabase || !ownerIdRef.current) throw new Error('Studio access ended. Sign in again.')
+    const ownerId = ownerIdRef.current
+    const { error } = await supabase.from('drive_files').upsert({
+      owner_id: ownerId,
+      book_id: bookId,
+      drive_file_id: file.id,
+      parent_folder_id: file.parentId,
+      name: file.name,
+      mime_type: file.mimeType,
+      web_view_link: file.webViewLink,
+      last_seen_at: new Date().toISOString(),
+      archived_at: null,
+    }, { onConflict: 'owner_id,drive_file_id' })
+    if (error) throw new Error('The Drive item was selected, but its link could not be saved. Try selecting it again.')
+    await loadDriveFiles(ownerId)
+  }
+
+  const handleChooseDriveRoot = async () => {
+    if (!driveReady || !driveConfigured) { setDriveMessage('Google Drive setup is not finished yet. See the setup notes in the README.'); return }
+    setDriveBusy(true); setDriveMessage('Choose the existing Bright Mindful Pages KDP Studio folder in Google Drive.')
+    try {
+      const item = await pickDriveItem({ foldersOnly: true })
+      if (!item) { setDriveMessage('No folder selected. Nothing changed.'); return }
+      if (item.mimeType !== 'application/vnd.google-apps.folder') { setDriveMessage('Please select a Drive folder.'); return }
+      if (item.name !== 'Bright Mindful Pages KDP Studio') { setDriveMessage('Please select the folder named “Bright Mindful Pages KDP Studio”. Nothing changed.'); return }
+      await saveDriveFile(item, null)
+      setDriveMessage('Drive root connected. Book folders and file links are ready to use.')
+    } catch (error) {
+      setDriveMessage(error instanceof Error ? error.message : 'Drive could not be connected. Check Google setup and try again.')
+    } finally { setDriveBusy(false) }
+  }
+
+  const handleCreateBookFolder = async (book: Book) => {
+    const root = driveFiles.find((file) => file.book_id === null && file.mime_type === 'application/vnd.google-apps.folder' && file.name === 'Bright Mindful Pages KDP Studio')
+    if (!root) { setDriveMessage('Connect the dedicated Studio Drive folder first.'); return }
+    const existing = driveFiles.find((file) => file.book_id === book.id && file.mime_type === 'application/vnd.google-apps.folder')
+    if (existing) { setDriveMessage('This book already has a linked Drive folder.'); return }
+    setDriveBusy(true); setDriveMessage('Creating a folder inside the dedicated Studio Drive folder…')
+    try {
+      const folder = await createDriveFolder(book.title, root.drive_file_id)
+      await saveDriveFile(folder, book.id)
+      setDriveMessage(`Drive folder created for “${book.title}”.`)
+    } catch (error) {
+      setDriveMessage(error instanceof Error ? error.message : 'Drive folder could not be created. If it was created, use “Link existing item” to reconnect it.')
+    } finally { setDriveBusy(false) }
+  }
+
+  const handleLinkDriveFile = async (book: Book) => {
+    const folder = driveFiles.find((file) => file.book_id === book.id && file.mime_type === 'application/vnd.google-apps.folder')
+    if (!folder) { setDriveMessage('Create this book’s Drive folder first.'); return }
+    setDriveBusy(true); setDriveMessage('Choose a file from this book’s folder in Google Drive.')
+    try {
+      const item = await pickDriveItem({ parentId: folder.drive_file_id })
+      if (!item) { setDriveMessage('No file selected. Nothing changed.'); return }
+      await saveDriveFile(item, book.id)
+      setDriveMessage(`“${item.name}” linked to “${book.title}”.`)
+    } catch (error) {
+      setDriveMessage(error instanceof Error ? error.message : 'Drive file could not be linked. Check the Google setup and try again.')
+    } finally { setDriveBusy(false) }
+  }
+
   useEffect(() => {
     const client = supabase
     if (!client) return
@@ -130,6 +224,8 @@ function App() {
       ownerIdRef.current = null
       bookLoadIdRef.current += 1
       setBooks([])
+      setDriveFiles([])
+      setDriveBookId(null)
       setShowArchivedBooks(false)
       setEditingBookId(null)
       setResearchRecords([])
@@ -165,6 +261,7 @@ function App() {
         ownerIdRef.current = session.user.id
         setView('owner')
         void loadBooks(session.user.id)
+        void loadDriveFiles(session.user.id)
       } else {
         clearOwnerData()
         await client.auth.signOut()
@@ -824,6 +921,14 @@ function App() {
           </div>
           {backupMessage && <p className="form-message" role="status">{backupMessage}</p>}
           {reportMessage && <p className="form-message" role="status">{reportMessage}</p>}
+          <section className="drive-panel" aria-labelledby="drive-title">
+            <div><p className="eyebrow">Your files stay in Google Drive</p><h2 id="drive-title">Studio Drive folder</h2><p>Connect the dedicated folder once. The Studio saves file links and IDs; your document contents remain in Drive.</p></div>
+            {driveConfigured ? <>
+              {driveFiles.find((file) => file.book_id === null && file.mime_type === 'application/vnd.google-apps.folder' && file.name === 'Bright Mindful Pages KDP Studio') ? <p className="drive-connected">Connected: <a href={driveFiles.find((file) => file.book_id === null && file.mime_type === 'application/vnd.google-apps.folder' && file.name === 'Bright Mindful Pages KDP Studio')?.web_view_link ?? '#'} target="_blank" rel="noreferrer">Bright Mindful Pages KDP Studio</a></p> : <button className="secondary-button" type="button" onClick={() => void handleChooseDriveRoot()} disabled={driveBusy || !driveReady}>{driveBusy ? 'Opening Google Drive…' : driveReady ? 'Choose Studio Drive folder' : 'Loading Google Drive…'}</button>}
+              {driveFiles.some((file) => file.book_id === null && file.mime_type === 'application/vnd.google-apps.folder' && file.name === 'Bright Mindful Pages KDP Studio') && <button className="text-button" type="button" onClick={() => void handleChooseDriveRoot()} disabled={driveBusy || !driveReady}>Change folder</button>}
+            </> : <p className="drive-setup-note">Drive setup still needs three public settings in the hosting dashboard. See <a href="https://github.com/0utLawzz/bmp-kdp-studio/blob/main/docs/roadmap.md" target="_blank" rel="noreferrer">the owner setup guide</a>.</p>}
+            {driveMessage && <p className="form-message" role="status">{driveMessage}</p>}
+          </section>
           {showRestore && <section className="restore-panel" aria-labelledby="restore-title">
             <div><p className="eyebrow">Data recovery</p><h2 id="restore-title">Restore a Studio backup</h2><p>Choose a JSON backup downloaded from this Studio. We’ll preview the records and skip book titles already in your bookshelf.</p></div>
             <label className="restore-file">Backup file<input type="file" accept="application/json,.json" onChange={(event) => void handleReadBackup(event.target.files?.[0])} disabled={busy} /></label>
@@ -863,6 +968,14 @@ function App() {
               {!showArchivedBooks && <button className="text-button research-toggle" type="button" onClick={() => handleStartBookEdit(book)}>Edit title or notes</button>}
               <button className="text-button research-toggle" type="button" onClick={() => void handleToggleBookArchive(book)} disabled={busy}>{book.archived_at ? 'Restore book' : 'Archive book'}</button>
               <button className="text-button research-toggle" type="button" onClick={() => handleDownloadResearchPrompt(book)}>Download AI research prompt</button>
+              {!showArchivedBooks && <button className="text-button research-toggle" type="button" onClick={() => setDriveBookId((current) => current === book.id ? null : book.id)}>{driveBookId === book.id ? 'Hide Drive files' : 'Drive files'}</button>}
+              {driveBookId === book.id && <div className="research-panel drive-file-list">
+                <h4>Drive files</h4>
+                {driveFiles.filter((file) => file.book_id === book.id && file.archived_at === null).map((file) => <p className="drive-file-row" key={file.id}><a href={file.web_view_link ?? `https://drive.google.com/open?id=${encodeURIComponent(file.drive_file_id)}`} target="_blank" rel="noreferrer">{file.name}</a><span>{file.mime_type === 'application/vnd.google-apps.folder' ? 'Folder' : 'File'}</span></p>)}
+                {!driveFiles.some((file) => file.book_id === book.id && file.mime_type === 'application/vnd.google-apps.folder' && file.archived_at === null) ? <button className="secondary-button" type="button" onClick={() => void handleCreateBookFolder(book)} disabled={driveBusy || !driveReady}>{driveBusy ? 'Working…' : 'Create book folder'}</button> : <button className="secondary-button" type="button" onClick={() => void handleLinkDriveFile(book)} disabled={driveBusy || !driveReady}>{driveBusy ? 'Opening Google Drive…' : 'Link existing item'}</button>}
+                {driveFiles.filter((file) => file.book_id === book.id && file.archived_at === null).length > 0 && driveFiles.some((file) => file.book_id === book.id && file.mime_type === 'application/vnd.google-apps.folder' && file.archived_at === null) && <button className="text-button" type="button" onClick={() => void handleLinkDriveFile(book)} disabled={driveBusy || !driveReady}>Link another file</button>}
+                {!driveConfigured && <p className="drive-setup-note">Finish Google Drive setup before linking files.</p>}
+              </div>}
               <button className="text-button research-toggle" type="button" onClick={() => void handleLoadResearch(book)}>{researchBookId === book.id ? 'Hide research notes' : 'Research notes'}</button>
               {researchBookId === book.id && <div className="research-panel">
                 <div className="research-tabs"><button className={researchKind === 'source_note' ? 'active' : ''} type="button" onClick={() => void handleLoadResearch(book, false, 'source_note')}>Research notes</button><button className={researchKind === 'keyword_observation' ? 'active' : ''} type="button" onClick={() => void handleLoadResearch(book, false, 'keyword_observation')}>Keyword checks</button></div>
@@ -914,7 +1027,7 @@ function App() {
           ) : (
             <div className="empty-state"><div className="empty-mark" aria-hidden="true">✳</div><h3>{search ? 'No books match that search.' : showArchivedBooks ? 'No archived books.' : 'Your bookshelf is ready.'}</h3><p>{search ? 'Try a different title or clear the search.' : showArchivedBooks ? 'Archived ideas stay here until you restore them.' : 'Add one idea you’re exploring. You can change its stage as your research develops.'}</p>{!search && !showArchivedBooks && <button className="secondary-button" type="button" onClick={() => setShowNewBook(true)}>Add your first book</button>}</div>
           )}
-          <p className="workspace-footnote">Your book records are private. Nothing is sent to KDP or Google Drive from this screen.</p>
+          <p className="workspace-footnote">Your book records stay in your private Studio. Book documents remain in Google Drive; this app stores only their links.</p>
         </section>
       ) : (
         <section className="welcome" aria-labelledby="welcome-title">
