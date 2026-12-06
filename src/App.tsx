@@ -11,6 +11,7 @@ type Book = {
   notes: string
   created_at: string
   updated_at: string
+  archived_at: string | null
 }
 type ResearchRecord = {
   id: string
@@ -31,6 +32,10 @@ type BookTask = {
   due_at: string | null
   archived_at: string | null
 }
+type BackupBook = Pick<Book, 'title' | 'status' | 'notes' | 'created_at' | 'updated_at' | 'archived_at'>
+type BackupResearch = Pick<ResearchRecord, 'title' | 'source_name' | 'source_url' | 'finding' | 'researched_at' | 'archived_at' | 'evidence'> & { book_id: string | null; record_type: string }
+type BackupTask = Pick<BookTask, 'title' | 'status' | 'due_at' | 'archived_at'> & { book_id: string | null; notes?: string }
+type ParsedBackup = { books: BackupBook[]; research_records: BackupResearch[]; tasks: BackupTask[] }
 type View = 'loading' | 'signed-out' | 'owner' | 'denied' | 'unavailable' | 'reset'
 
 const bookStatuses: { value: BookStatus; label: string }[] = [
@@ -53,6 +58,13 @@ function App() {
   const [booksLoading, setBooksLoading] = useState(false)
   const [bookError, setBookError] = useState('')
   const [backupMessage, setBackupMessage] = useState('')
+  const [showRestore, setShowRestore] = useState(false)
+  const [restoreFileName, setRestoreFileName] = useState('')
+  const [restoreData, setRestoreData] = useState<ParsedBackup | null>(null)
+  const [restoreDuplicates, setRestoreDuplicates] = useState<string[]>([])
+  const [restoreError, setRestoreError] = useState('')
+  const [restoreMessage, setRestoreMessage] = useState('')
+  const [latestImportId, setLatestImportId] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [showNewBook, setShowNewBook] = useState(false)
   const [newTitle, setNewTitle] = useState('')
@@ -553,6 +565,145 @@ function App() {
     setBusy(false)
   }
 
+  const handleReadBackup = async (file: File | undefined) => {
+    setRestoreData(null)
+    setRestoreDuplicates([])
+    setRestoreError('')
+    setRestoreMessage('')
+    setRestoreFileName(file?.name ?? '')
+    if (!file) return
+    if (file.size > 5 * 1024 * 1024) { setRestoreError('Choose a backup smaller than 5 MB.'); return }
+    try {
+      const parsed: unknown = JSON.parse(await file.text())
+      if (!parsed || typeof parsed !== 'object' || !('format' in parsed) || parsed.format !== 'bright-mindful-pages-kdp-studio-backup' || !('version' in parsed) || parsed.version !== 1 || !('records' in parsed) || !parsed.records || typeof parsed.records !== 'object') throw new Error('This is not a supported Studio backup file.')
+      const records = parsed.records as Record<string, unknown>
+      const books = records.books
+      const research = records.research_records
+      const tasks = records.tasks
+      if (!Array.isArray(books) || !Array.isArray(research) || !Array.isArray(tasks)) throw new Error('The backup is missing books, research notes, or checklist records.')
+      if (books.length > 500 || research.length > 2500 || tasks.length > 2500) throw new Error('This file is larger than the current import limit (500 books, 2,500 notes, 2,500 tasks).')
+      const validDate = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value))
+      const validBooks = books.every((item) => item && typeof item === 'object' && typeof item.id === 'string' && typeof item.title === 'string' && item.title.trim() && item.title.length <= 160 && typeof item.status === 'string' && typeof item.notes === 'string' && item.notes.length <= 2000 && validDate(item.created_at) && validDate(item.updated_at) && (item.archived_at === null || validDate(item.archived_at)))
+      const validResearch = research.every((item) => item && typeof item === 'object' && typeof item.id === 'string' && (item.book_id === null || typeof item.book_id === 'string') && typeof item.record_type === 'string' && typeof item.title === 'string' && item.title.length <= 160 && typeof item.finding === 'string' && item.finding.length <= 4000 && validDate(item.researched_at) && (item.archived_at === null || validDate(item.archived_at)) && item.evidence && typeof item.evidence === 'object' && (item.source_url === null || item.source_url === undefined || (typeof item.source_url === 'string' && item.source_url.length <= 2048)))
+      const validTasks = tasks.every((item) => item && typeof item === 'object' && typeof item.id === 'string' && (item.book_id === null || typeof item.book_id === 'string') && typeof item.title === 'string' && item.title.length <= 200 && typeof item.status === 'string' && (item.due_at === null || item.due_at === undefined || validDate(item.due_at)) && (item.archived_at === null || validDate(item.archived_at)))
+      if (!validBooks || !validResearch || !validTasks) throw new Error('One or more records do not match the backup format. Nothing was imported.')
+      const ownerId = ownerIdRef.current
+      if (!supabase || !ownerId) throw new Error('Your owner sign-in ended. Sign in again before choosing a backup.')
+      const { data: existing, error } = await supabase.from('books').select('title').eq('owner_id', ownerId)
+      if (error || ownerIdRef.current !== ownerId) throw new Error('Could not check for duplicate titles. Please try again.')
+      const titles = new Set((existing ?? []).map((book) => book.title.trim().toLocaleLowerCase()))
+      const fileTitles = new Set<string>()
+      const duplicates: string[] = []
+      for (const book of books as BackupBook[]) {
+        const title = book.title.trim()
+        const key = title.toLocaleLowerCase()
+        if (titles.has(key) || fileTitles.has(key)) duplicates.push(title)
+        fileTitles.add(key)
+      }
+      setRestoreDuplicates([...new Set(duplicates)])
+      setRestoreData({ books: books as BackupBook[], research_records: research as BackupResearch[], tasks: tasks as BackupTask[] })
+    } catch (error) {
+      setRestoreError(error instanceof Error ? error.message : 'This file could not be read as a Studio backup.')
+    }
+  }
+
+  const handleApplyBackup = async () => {
+    if (!supabase || !restoreData || !ownerIdRef.current) return
+    const client = supabase
+    const ownerId = ownerIdRef.current
+    setBusy(true)
+    setRestoreError('')
+    setRestoreMessage('Restoring records…')
+    const { data: currentBooks, error: bookReadError } = await supabase.from('books').select('id,title').eq('owner_id', ownerId)
+    if (bookReadError || ownerIdRef.current !== ownerId) { setRestoreError('Could not check existing titles. Nothing was imported.'); setBusy(false); return }
+    const existingTitles = new Set((currentBooks ?? []).map((book) => book.title.trim().toLocaleLowerCase()))
+    const seenTitles = new Set<string>()
+    const eligible = restoreData.books.filter((book) => {
+      const key = book.title.trim().toLocaleLowerCase()
+      if (!key || existingTitles.has(key) || seenTitles.has(key)) return false
+      seenTitles.add(key)
+      return true
+    })
+    if (eligible.length === 0 && restoreData.books.length > 0) { setRestoreError('Every book title already exists. No records were added.'); setBusy(false); return }
+    const includedOriginalIds = new Set(eligible.map((book) => (book as BackupBook & { id?: string }).id))
+    const idMap = new Map<string, string>()
+    restoreData.books.forEach((book) => { const source = book as BackupBook & { id?: string }; if (source.id && eligible.includes(book)) idMap.set(source.id, crypto.randomUUID()) })
+    const includedResearch = restoreData.research_records.filter((record) => !record.book_id || includedOriginalIds.has(record.book_id))
+    const includedTasks = restoreData.tasks.filter((record) => !record.book_id || includedOriginalIds.has(record.book_id))
+    const { data: batch, error: batchError } = await supabase.from('import_batches').insert({ owner_id: ownerId, source_name: restoreFileName.slice(0, 240) || 'Studio backup', format: 'json', schema_version: '1', status: 'approved', summary: { format: 'bright-mindful-pages-kdp-studio-backup', selected: { books: eligible.length, research_records: includedResearch.length, tasks: includedTasks.length }, skipped_duplicate_books: restoreData.books.length - eligible.length } }).select('id').single()
+    if (batchError || !batch || ownerIdRef.current !== ownerId) { setRestoreError('Could not start the import record. Nothing was imported.'); setBusy(false); return }
+    const inserted = { books: [] as string[], research_records: [] as string[], tasks: [] as string[] }
+    let failure = ''
+    const saveBatches = async (table: 'books' | 'research_records' | 'tasks', rows: Record<string, unknown>[], key: 'books' | 'research_records' | 'tasks') => {
+      for (let index = 0; index < rows.length; index += 250) {
+        const { data, error } = await client.from(table).insert(rows.slice(index, index + 250)).select('id')
+        if (error || !data) return false
+        inserted[key].push(...data.map((record) => record.id))
+      }
+      return true
+    }
+    const bookRows = eligible.map((book) => {
+      const source = book as BackupBook & { id?: string }
+      return { id: source.id ? idMap.get(source.id) : crypto.randomUUID(), owner_id: ownerId, title: book.title.trim(), status: book.status, notes: book.notes, created_at: book.created_at, updated_at: book.updated_at, archived_at: book.archived_at }
+    })
+    if (!await saveBatches('books', bookRows, 'books')) failure = 'A book could not be saved.'
+    if (!failure) {
+      const rows = includedResearch.map((record) => ({ owner_id: ownerId, book_id: record.book_id ? idMap.get(record.book_id) ?? null : null, record_type: record.record_type, title: record.title, source_name: record.source_name, source_url: record.source_url, evidence: record.evidence, finding: record.finding, researched_at: record.researched_at, archived_at: record.archived_at }))
+      if (!await saveBatches('research_records', rows, 'research_records')) failure = 'A research note could not be saved.'
+    }
+    if (!failure) {
+      const rows = includedTasks.map((record) => ({ owner_id: ownerId, book_id: record.book_id ? idMap.get(record.book_id) ?? null : null, title: record.title, status: record.status, due_at: record.due_at, notes: record.notes ?? '', archived_at: record.archived_at }))
+      if (!await saveBatches('tasks', rows, 'tasks')) failure = 'A checklist item could not be saved.'
+    }
+    const batchSummary = { imported_record_ids: inserted, counts: { books: inserted.books.length, research_records: inserted.research_records.length, tasks: inserted.tasks.length }, skipped_duplicate_books: restoreData.books.length - eligible.length }
+    if (failure) {
+      const archivedAt = new Date().toISOString()
+      const cleanup = await Promise.all([
+        inserted.tasks.length ? supabase.from('tasks').update({ archived_at: archivedAt }).in('id', inserted.tasks).eq('owner_id', ownerId) : Promise.resolve({ error: null }),
+        inserted.research_records.length ? supabase.from('research_records').update({ archived_at: archivedAt }).in('id', inserted.research_records).eq('owner_id', ownerId) : Promise.resolve({ error: null }),
+        inserted.books.length ? supabase.from('books').update({ archived_at: archivedAt }).in('id', inserted.books).eq('owner_id', ownerId) : Promise.resolve({ error: null }),
+      ])
+      const cleanupFailed = cleanup.some((result) => result.error)
+      await supabase.from('import_batches').update({ status: 'rejected', summary: { ...batchSummary, error: failure, partial_records_soft_archived: !cleanupFailed } }).eq('id', batch.id).eq('owner_id', ownerId)
+      setRestoreError(cleanupFailed ? `${failure} Automatic cleanup was incomplete. Please review the bookshelf before retrying.` : `${failure} Any records already saved were moved to the archive. Check the import history before trying again.`)
+      setRestoreMessage('')
+      setBusy(false)
+      return
+    }
+    const { error: finishError } = await supabase.from('import_batches').update({ status: 'applied', summary: batchSummary, applied_at: new Date().toISOString() }).eq('id', batch.id).eq('owner_id', ownerId)
+    if (ownerIdRef.current !== ownerId) { setBusy(false); return }
+    if (finishError) { setRestoreError('Records were imported, but the import history could not be finalized. Please do not repeat the import until you check the bookshelf.'); setRestoreMessage(''); setBusy(false); return }
+    setLatestImportId(batch.id)
+    setRestoreMessage(`Imported ${inserted.books.length} books, ${inserted.research_records.length} notes and ${inserted.tasks.length} checklist items. Duplicate book titles were skipped. Drive links and prior activity history are not restored.`)
+    setRestoreData(null)
+    setRestoreFileName('')
+    setBusy(false)
+    void loadBooks(ownerId)
+  }
+
+  const handleUndoImport = async () => {
+    if (!supabase || !ownerIdRef.current) return
+    const ownerId = ownerIdRef.current
+    setBusy(true)
+    const batchQuery = supabase.from('import_batches').select('id,status,summary').eq('owner_id', ownerId).eq('status', 'applied').eq('format', 'json').order('created_at', { ascending: false }).limit(1)
+    const { data: batches, error } = latestImportId ? await batchQuery.eq('id', latestImportId) : await batchQuery
+    const batch = batches?.[0]
+    const importId = batch?.id
+    const ids = (batch?.summary as { imported_record_ids?: Record<string, string[]> } | undefined)?.imported_record_ids
+    if (error || batch?.status !== 'applied' || !ids) { setRestoreError('Could not find the latest import to undo.'); setBusy(false); return }
+    const archivedAt = new Date().toISOString()
+    const results = await Promise.all([
+      ids.tasks?.length ? supabase.from('tasks').update({ archived_at: archivedAt }).in('id', ids.tasks).eq('owner_id', ownerId) : Promise.resolve({ error: null }),
+      ids.research_records?.length ? supabase.from('research_records').update({ archived_at: archivedAt }).in('id', ids.research_records).eq('owner_id', ownerId) : Promise.resolve({ error: null }),
+      ids.books?.length ? supabase.from('books').update({ archived_at: archivedAt }).in('id', ids.books).eq('owner_id', ownerId) : Promise.resolve({ error: null }),
+    ])
+    if (results.some((result) => result.error)) { setRestoreError('Undo was incomplete. Review the latest imported records before trying again.'); setBusy(false); return }
+    const { error: updateError } = await supabase.from('import_batches').update({ status: 'rolled_back', rolled_back_at: archivedAt }).eq('id', importId).eq('owner_id', ownerId)
+    if (updateError || ownerIdRef.current !== ownerId) setRestoreError('Records are archived, but the import history could not be updated.')
+    else { setRestoreMessage('The imported records were moved to the archive and can be restored individually.'); setLatestImportId(null); void loadBooks(ownerId) }
+    setBusy(false)
+  }
+
   return (
     <main className="studio-shell">
       <header className="topbar">
@@ -569,9 +720,18 @@ function App() {
         <section className="workspace" aria-labelledby="workspace-title">
           <div className="workspace-heading">
             <div><p className="eyebrow">Your publishing workspace</p><h1 id="workspace-title">A clear view of your books.</h1><p className="intro">Start with the ideas you’re researching. Move each book forward when you’re ready.</p></div>
-            <div className="workspace-actions"><button className="secondary-button" type="button" onClick={() => void handleExportBackup()} disabled={busy}>{busy ? 'Please wait…' : 'Download backup'}</button><button className="primary-button add-book-button" type="button" onClick={() => setShowNewBook((current) => !current)}>{showNewBook ? 'Close form' : '+ Add a book'}</button></div>
+            <div className="workspace-actions"><button className="secondary-button" type="button" onClick={() => void handleExportBackup()} disabled={busy}>Download backup</button><button className="secondary-button" type="button" onClick={() => { setShowRestore((current) => !current); setRestoreError(''); setRestoreMessage('') }} disabled={busy}>{showRestore ? 'Close restore' : 'Restore backup'}</button><button className="primary-button add-book-button" type="button" onClick={() => setShowNewBook((current) => !current)}>{showNewBook ? 'Close form' : '+ Add a book'}</button></div>
           </div>
           {backupMessage && <p className="form-message" role="status">{backupMessage}</p>}
+          {showRestore && <section className="restore-panel" aria-labelledby="restore-title">
+            <div><p className="eyebrow">Data recovery</p><h2 id="restore-title">Restore a Studio backup</h2><p>Choose a JSON backup downloaded from this Studio. We’ll preview the records and skip book titles already in your bookshelf.</p></div>
+            <label className="restore-file">Backup file<input type="file" accept="application/json,.json" onChange={(event) => void handleReadBackup(event.target.files?.[0])} disabled={busy} /></label>
+            {restoreData && <div className="restore-preview" role="status"><strong>Preview: {restoreFileName}</strong><p>{restoreData.books.length} books · {restoreData.research_records.length} research notes · {restoreData.tasks.length} checklist items</p><p>{restoreDuplicates.length} duplicate book title{restoreDuplicates.length === 1 ? '' : 's'} will be skipped{restoreDuplicates.length ? `: ${restoreDuplicates.slice(0, 8).join(', ')}${restoreDuplicates.length > 8 ? ', and more' : ''}` : '.'}</p><p>Drive file references and activity history are excluded from restore.</p><p>Maximum file size: 5 MB. Limit: 500 books and 2,500 notes/checklist items each.</p><button className="primary-button" type="button" onClick={() => void handleApplyBackup()} disabled={busy}>{busy ? 'Restoring…' : 'Apply restore'}</button></div>}
+            <button className="text-button" type="button" onClick={() => void handleUndoImport()} disabled={busy}>Undo most recent applied import</button>
+            {restoreError && <p className="inline-error" role="alert">{restoreError}</p>}
+            {restoreMessage && <p className="form-message" role="status">{restoreMessage}</p>}
+            <p className="restore-warning">Restore adds records; it does not overwrite existing books. Undo archives the imported records so you can recover them later.</p>
+          </section>}
 
           <div className="stat-grid" aria-label="Book summary">
             <article className="stat-card stat-card-violet"><span>ALL BOOKS</span><strong>{counts.total}</strong></article>
@@ -676,6 +836,7 @@ function App() {
 }
 
 export default App
+
 
 
 

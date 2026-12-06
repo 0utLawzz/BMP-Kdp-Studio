@@ -23,8 +23,10 @@
 - Keyword position comparison merged at `719aba4` after CI passed (PR #5).
 - Per-book manual production checklist is the next local batch, using existing `tasks` table with RLS; no schema migration planned.
 - PR #6 production checklist merged at `dd86369` after CI passed. The live app returned HTTP 200 after deployment.
-- A structured JSON backup download is the next batch. It will export owner-scoped records to the owner's device and exclude Drive document contents and credentials.
-- Next: merge backup export after CI; then continue Drive after owner OAuth steps. A safe import/restore UX, manual reports, and AI support remain later phases; schedule automation stays deferred.
+- PR #7 structured JSON backup export merged at `fe7c095`; CI passed and the live app returned HTTP 200. Export includes the owner's structured records but excludes Drive contents and credentials.
+- Next batch adds restore of version 1 Studio JSON backups: preview/validation, duplicate title detection, explicit apply, import batch records, and soft-archive undo. The feature accepts books, research notes, and checklist items; Drive references and activity history are not restored.
+- Restore batch passed `npm run lint`, `npm run build`, `npm test` (the existing smoke test), and `git diff --check` locally. It has not yet been pushed or checked by GitHub CI.
+- Upcoming: manual reports, then Drive only after the owner completes Google Cloud/OAuth consent and creates the dedicated folder. AI support remains later, scheduled automation stays deferred.
 
 ## Recovery reminder
 

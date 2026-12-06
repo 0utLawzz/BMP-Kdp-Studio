@@ -16,9 +16,9 @@ React/Vite/TypeScript app shell, Supabase authentication and owner allowlist, RL
 
 Build Drive consent and file/folder references after the owner configures Google Cloud OAuth and creates the dedicated Studio root folder. The owner must have their Google account available for consent. Until then, the rest of the Studio works without file syncing.
 
-## Phase 4 — Planning helpers: first slice implemented
+## Phase 4 — Planning and recovery helpers: first slices implemented
 
-Available now: per-book production checklist items with optional due date, complete/undo, and archive/restore; download a versioned JSON backup of structured records. The owner still creates, writes, formats, and publishes books manually. Later add simple manual report export and an import/restore flow with preview, validation, duplicate checks, owner approval, batch tracking, and rollback. No ads or promotions.
+Available now: per-book production checklist items with optional due date, complete/undo, and archive/restore; download a versioned JSON backup; preview and restore Studio backup JSON with validation, duplicate-title checks, owner confirmation, import batches, and soft-archive undo. The restore is intentionally limited to books, research notes, and checklist items; Drive links and activity history are excluded. The owner still creates, writes, formats, and publishes books manually. Later add simple manual report export. No ads or promotions.
 
 ## Phase 5 — AI-assisted research and reporting
 
@@ -26,10 +26,14 @@ Only after the manual workflow is useful: add opt-in AI assistance for research 
 
 ## Later or deferred
 
-- Import/export UI: only after versioned JSON/CSV schemas, preview, validation, duplicate detection, explicit approval, batch history, and rollback are designed.
+- CSV import and full history browser: deferred; current import accepts only the Studio's own version 1 JSON backup format and undo targets the newest applied import.
 - Scheduled automation: deferred until the owner asks and quotas, retry handling, cost, and failure notices are clear.
 - Old 15-book data and KDP Hub structure: discard; no migration.
 - Ads, promotions, team roles, public signup, assumed third-party APIs: out of scope.
+
+## Recovery notes
+
+Keep downloaded JSON backups in a private place outside the app. Restore adds records and skips books whose title already exists, including duplicates inside the selected file. It does not overwrite existing records. The latest applied import can be undone by moving its added records to the archive. Database writes are batched; if a batch fails, the app attempts to archive records already saved and records the outcome. Review the bookshelf before retrying after an error.
 
 ## Owner steps when ready for Google Drive
 
