@@ -23,6 +23,14 @@ type ResearchRecord = {
   archived_at: string | null
   evidence: Record<string, unknown>
 }
+type BookTask = {
+  id: string
+  book_id: string
+  title: string
+  status: string
+  due_at: string | null
+  archived_at: string | null
+}
 type View = 'loading' | 'signed-out' | 'owner' | 'denied' | 'unavailable' | 'reset'
 
 const bookStatuses: { value: BookStatus; label: string }[] = [
@@ -61,10 +69,18 @@ function App() {
   const [researchKind, setResearchKind] = useState<'source_note' | 'keyword_observation'>('source_note')
   const [keywordValue, setKeywordValue] = useState('')
   const [keywordPosition, setKeywordPosition] = useState('')
+  const [taskBookId, setTaskBookId] = useState<string | null>(null)
+  const [bookTasks, setBookTasks] = useState<BookTask[]>([])
+  const [taskLoading, setTaskLoading] = useState(false)
+  const [taskError, setTaskError] = useState('')
+  const [taskTitle, setTaskTitle] = useState('')
+  const [taskDueDate, setTaskDueDate] = useState('')
+  const [showArchivedTasks, setShowArchivedTasks] = useState(false)
   const ownerIdRef = useRef<string | null>(null)
   const bookLoadIdRef = useRef(0)
   const researchLoadIdRef = useRef(0)
   const researchBookIdRef = useRef<string | null>(null)
+  const taskLoadIdRef = useRef(0)
   const authRunRef = useRef(0)
 
   const loadBooks = async (ownerId = ownerIdRef.current) => {
@@ -97,12 +113,18 @@ function App() {
       bookLoadIdRef.current += 1
       setBooks([])
       setResearchRecords([])
+      setBookTasks([])
+      setTaskBookId(null)
+      taskLoadIdRef.current += 1
       setResearchBookId(null)
       researchBookIdRef.current = null
       researchLoadIdRef.current += 1
       setBooksLoading(false)
       setResearchLoading(false)
       setResearchError('')
+      setTaskLoading(false)
+      setTaskError('')
+      setShowArchivedTasks(false)
     }
     const verifyOwner = async (run: number) => {
       const { data: { session } } = await client.auth.getSession()
@@ -153,6 +175,7 @@ function App() {
       authRunRef.current += 1
       bookLoadIdRef.current += 1
       researchLoadIdRef.current += 1
+      taskLoadIdRef.current += 1
       subscription.unsubscribe()
     }
   }, [])
@@ -285,11 +308,15 @@ function App() {
     bookLoadIdRef.current += 1
     researchLoadIdRef.current += 1
     researchBookIdRef.current = null
+    taskLoadIdRef.current += 1
     setBooks([])
     setResearchRecords([])
     setResearchBookId(null)
+    setBookTasks([])
+    setTaskBookId(null)
     setBooksLoading(false)
     setResearchLoading(false)
+    setTaskLoading(false)
     await supabase.auth.signOut()
     setView('signed-out')
   }
@@ -408,6 +435,73 @@ function App() {
     setBusy(false)
   }
 
+  const handleLoadTasks = async (book: Book, includeArchived = false) => {
+    if (!supabase || !ownerIdRef.current) return
+    if (taskBookId === book.id && showArchivedTasks === includeArchived) {
+      setTaskBookId(null)
+      setBookTasks([])
+      taskLoadIdRef.current += 1
+      setTaskLoading(false)
+      return
+    }
+    const ownerId = ownerIdRef.current
+    const requestId = ++taskLoadIdRef.current
+    setTaskBookId(book.id)
+    setShowArchivedTasks(includeArchived)
+    setTaskLoading(true)
+    setTaskError('')
+    let query = supabase.from('tasks').select('id,book_id,title,status,due_at,archived_at')
+      .eq('owner_id', ownerId).eq('book_id', book.id)
+    query = includeArchived ? query.not('archived_at', 'is', null) : query.is('archived_at', null)
+    const { data, error } = await query.order('created_at', { ascending: false })
+    if (ownerIdRef.current !== ownerId || taskLoadIdRef.current !== requestId) return
+    if (error) setTaskError('The checklist could not load. Please try again.')
+    else setBookTasks((data ?? []) as BookTask[])
+    setTaskLoading(false)
+  }
+
+  const handleCreateTask = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!supabase || !taskBookId || !ownerIdRef.current || !taskTitle.trim()) return
+    const ownerId = ownerIdRef.current
+    const bookId = taskBookId
+    setBusy(true)
+    setTaskError('')
+    const { error } = await supabase.from('tasks').insert({
+      owner_id: ownerId,
+      book_id: bookId,
+      title: taskTitle.trim(),
+      status: 'todo',
+      due_at: taskDueDate ? new Date(`${taskDueDate}T23:59:59`).toISOString() : null,
+    })
+    if (ownerIdRef.current !== ownerId) {
+      setBusy(false)
+      return
+    }
+    if (error) setTaskError('The checklist item could not be saved. Please try again.')
+    else {
+      setTaskTitle('')
+      setTaskDueDate('')
+      const requestId = ++taskLoadIdRef.current
+      let query = supabase.from('tasks').select('id,book_id,title,status,due_at,archived_at')
+        .eq('owner_id', ownerId).eq('book_id', bookId).is('archived_at', null)
+      const { data } = await query.order('created_at', { ascending: false })
+      if (ownerIdRef.current === ownerId && taskBookId === bookId && taskLoadIdRef.current === requestId)
+        setBookTasks((data ?? []) as BookTask[])
+    }
+    setBusy(false)
+  }
+
+  const handleUpdateTask = async (task: BookTask, changes: { status?: string; archived_at?: string | null }) => {
+    if (!supabase || !ownerIdRef.current) return
+    const ownerId = ownerIdRef.current
+    const { error } = await supabase.from('tasks').update(changes).eq('id', task.id).eq('owner_id', ownerId)
+    if (ownerIdRef.current !== ownerId) return
+    if (error) setTaskError('The checklist item could not be updated. Please try again.')
+    else if (changes.archived_at !== undefined) setBookTasks((current) => current.filter((item) => item.id !== task.id))
+    else setBookTasks((current) => current.map((item) => item.id === task.id ? { ...item, ...changes } : item))
+  }
+
   return (
     <main className="studio-shell">
       <header className="topbar">
@@ -483,6 +577,22 @@ function App() {
                   <button className="secondary-button" type="submit" disabled={busy}>{busy ? 'Saving…' : researchKind === 'source_note' ? 'Save research note' : 'Save keyword check'}</button>
                 </form>
               </div>}
+              <button className="text-button research-toggle" type="button" onClick={() => void handleLoadTasks(book)}>{taskBookId === book.id ? 'Hide checklist' : 'Production checklist'}</button>
+              {taskBookId === book.id && <div className="task-panel">
+                <h4>Production checklist</h4>
+                {taskLoading ? <p role="status">Loading checklist…</p> : bookTasks.length ? bookTasks.map((task) => <div className="task-row" key={task.id}>
+                  <label><input type="checkbox" checked={task.status === 'done'} onChange={(event) => void handleUpdateTask(task, { status: event.target.checked ? 'done' : 'todo' })} disabled={showArchivedTasks} /><span className={task.status === 'done' ? 'task-done' : ''}>{task.title}</span></label>
+                  {task.due_at && <time dateTime={task.due_at}>Due {new Date(task.due_at).toLocaleDateString()}</time>}
+                  <button className="text-button archive-research" type="button" onClick={() => void handleUpdateTask(task, { archived_at: task.archived_at ? null : new Date().toISOString() })}>{task.archived_at ? 'Restore' : 'Archive'}</button>
+                </div>) : <p>No checklist items yet. Add one small next step.</p>}
+                {taskError && <p className="inline-error" role="alert">{taskError}</p>}
+                <button className="text-button archived-toggle" type="button" onClick={() => void handleLoadTasks(book, !showArchivedTasks)}>{showArchivedTasks ? 'Show active checklist' : 'View archived items'}</button>
+                {!showArchivedTasks && <form className="research-form" onSubmit={(event) => void handleCreateTask(event)}>
+                  <label>Next step<input maxLength={200} required value={taskTitle} onChange={(event) => setTaskTitle(event.target.value)} placeholder="For example, compare three books" /></label>
+                  <label>Due date (optional)<input type="date" value={taskDueDate} onChange={(event) => setTaskDueDate(event.target.value)} /></label>
+                  <button className="secondary-button" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Add checklist item'}</button>
+                </form>}
+              </div>}
             </article>)}</div>
           ) : (
             <div className="empty-state"><div className="empty-mark" aria-hidden="true">✳</div><h3>{search ? 'No books match that search.' : 'Your bookshelf is ready.'}</h3><p>{search ? 'Try a different title or clear the search.' : 'Add one idea you’re exploring. You can change its stage as your research develops.'}</p>{!search && <button className="secondary-button" type="button" onClick={() => setShowNewBook(true)}>Add your first book</button>}</div>
@@ -514,6 +624,7 @@ function App() {
 }
 
 export default App
+
 
 
 
