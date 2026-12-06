@@ -18,7 +18,7 @@ Build Drive consent and file/folder references after the owner configures Google
 
 ## Phase 4 — Planning and recovery helpers: first slices implemented
 
-Available now: per-book production checklist items with optional due date, complete/undo, and archive/restore; download a versioned JSON backup; preview and restore Studio backup JSON with validation, duplicate-title checks, owner confirmation, import batches, and soft-archive undo. The restore is intentionally limited to books, research notes, and checklist items; Drive links and activity history are excluded. The owner still creates, writes, formats, and publishes books manually. Later add simple manual report export. No ads or promotions.
+Available now: per-book production checklist items with optional due date, complete/undo, and archive/restore; download a versioned JSON backup; preview and restore Studio backup JSON with validation, duplicate-title checks, owner confirmation, import batches, and soft-archive undo; download active books, research notes, and checklist items as a simple CSV report. The restore is intentionally limited to books, research notes, and checklist items; Drive links and activity history are excluded. The owner still creates, writes, formats, and publishes books manually. No ads or promotions.
 
 ## Phase 5 — AI-assisted research and reporting
 
@@ -26,7 +26,7 @@ Only after the manual workflow is useful: add opt-in AI assistance for research 
 
 ## Later or deferred
 
-- CSV import and full history browser: deferred; current import accepts only the Studio's own version 1 JSON backup format and undo targets the newest applied import.
+- CSV import and full import-history browser: deferred; current import accepts only the Studio's own version 1 JSON backup format and undo targets the newest applied import.
 - Scheduled automation: deferred until the owner asks and quotas, retry handling, cost, and failure notices are clear.
 - Old 15-book data and KDP Hub structure: discard; no migration.
 - Ads, promotions, team roles, public signup, assumed third-party APIs: out of scope.
