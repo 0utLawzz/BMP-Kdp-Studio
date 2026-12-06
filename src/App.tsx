@@ -21,6 +21,7 @@ type ResearchRecord = {
   finding: string
   researched_at: string
   archived_at: string | null
+  evidence: Record<string, unknown>
 }
 type View = 'loading' | 'signed-out' | 'owner' | 'denied' | 'unavailable' | 'reset'
 
@@ -57,6 +58,9 @@ function App() {
   const [researchUrl, setResearchUrl] = useState('')
   const [researchFinding, setResearchFinding] = useState('')
   const [showArchivedResearch, setShowArchivedResearch] = useState(false)
+  const [researchKind, setResearchKind] = useState<'source_note' | 'keyword_observation'>('source_note')
+  const [keywordValue, setKeywordValue] = useState('')
+  const [keywordPosition, setKeywordPosition] = useState('')
   const ownerIdRef = useRef<string | null>(null)
   const bookLoadIdRef = useRef(0)
   const researchLoadIdRef = useRef(0)
@@ -277,7 +281,7 @@ function App() {
     setView('signed-out')
   }
 
-  const handleLoadResearch = async (book: Book, includeArchived = false) => {
+  const handleLoadResearch = async (book: Book, includeArchived = false, kind = researchKind) => {
     if (!supabase || !ownerIdRef.current) return
     if (researchBookId === book.id) {
       researchBookIdRef.current = null
@@ -295,11 +299,13 @@ function App() {
     setResearchError('')
     setResearchRecords([])
     setShowArchivedResearch(includeArchived)
+    setResearchKind(kind)
     const ownerId = ownerIdRef.current
     let query = supabase.from('research_records')
-      .select('id,book_id,title,source_name,source_url,finding,researched_at,archived_at')
+      .select('id,book_id,title,source_name,source_url,finding,researched_at,archived_at,evidence')
       .eq('owner_id', ownerId)
       .eq('book_id', book.id)
+      .eq('record_type', kind)
     query = includeArchived ? query.not('archived_at', 'is', null) : query.is('archived_at', null)
     const { data, error } = await query.order('researched_at', { ascending: false })
     if (ownerIdRef.current !== ownerId || researchBookIdRef.current !== book.id || requestId !== researchLoadIdRef.current) return
@@ -329,6 +335,15 @@ function App() {
     event.preventDefault()
     if (!supabase || !researchBookId || !ownerIdRef.current) return
     const ownerId = ownerIdRef.current
+    if (researchKind === 'keyword_observation' && !keywordValue.trim()) {
+      setResearchError('Enter the keyword you checked.')
+      return
+    }
+    const parsedPosition = keywordPosition.trim() ? Number(keywordPosition) : null
+    if (researchKind === 'keyword_observation' && parsedPosition !== null && (!Number.isInteger(parsedPosition) || parsedPosition < 1)) {
+      setResearchError('Position must be a whole number greater than zero.')
+      return
+    }
     const sourceUrlValue = researchUrl.trim()
     if (sourceUrlValue) {
       try {
@@ -344,11 +359,12 @@ function App() {
     const { error } = await supabase.from('research_records').insert({
       owner_id: ownerId,
       book_id: researchBookId,
-      record_type: 'source_note',
-      title: researchTitle.trim(),
+      record_type: researchKind,
+      title: researchKind === 'keyword_observation' ? keywordValue.trim() : researchTitle.trim(),
       source_name: researchSource.trim() || null,
       source_url: sourceUrlValue || null,
       finding: researchFinding.trim(),
+      evidence: researchKind === 'keyword_observation' ? { keyword: keywordValue.trim(), observed_position: parsedPosition } : {},
     })
     if (ownerIdRef.current !== ownerId) {
       setBusy(false)
@@ -361,11 +377,14 @@ function App() {
       setResearchSource('')
       setResearchUrl('')
       setResearchFinding('')
+      setKeywordValue('')
+      setKeywordPosition('')
       const requestId = ++researchLoadIdRef.current
       let refreshQuery = supabase.from('research_records')
-        .select('id,book_id,title,source_name,source_url,finding,researched_at,archived_at')
+        .select('id,book_id,title,source_name,source_url,finding,researched_at,archived_at,evidence')
         .eq('owner_id', ownerId)
         .eq('book_id', researchBookId)
+        .eq('record_type', researchKind)
       refreshQuery = refreshQuery.is('archived_at', null)
       const { data, error: reloadError } = await refreshQuery.order('researched_at', { ascending: false })
       if (ownerIdRef.current === ownerId && researchBookIdRef.current === researchBookId && requestId === researchLoadIdRef.current) {
@@ -422,11 +441,13 @@ function App() {
               <label className="stage-select">Move to<select value={bookStatuses.some((status) => status.value === book.status) ? book.status : 'idea'} onChange={(event) => void handleStatusChange(book, event.target.value as BookStatus)}>{bookStatuses.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}</select></label>
               <button className="text-button research-toggle" type="button" onClick={() => void handleLoadResearch(book)}>{researchBookId === book.id ? 'Hide research notes' : 'Research notes'}</button>
               {researchBookId === book.id && <div className="research-panel">
-                <h4>Research notes</h4>
+                <div className="research-tabs"><button className={researchKind === 'source_note' ? 'active' : ''} type="button" onClick={() => void handleLoadResearch(book, false, 'source_note')}>Research notes</button><button className={researchKind === 'keyword_observation' ? 'active' : ''} type="button" onClick={() => void handleLoadResearch(book, false, 'keyword_observation')}>Keyword checks</button></div>
+                <h4>{researchKind === 'source_note' ? 'Research notes' : 'Keyword observations'}</h4>
                 {researchLoading ? <p role="status">Loading notes…</p> : researchRecords.length ? researchRecords.map((record) => <article className="research-note" key={record.id}>
                   <strong>{record.title}</strong>
                   {record.source_name && <p className="research-source">{record.source_name}{record.source_url && <> · <a href={record.source_url} target="_blank" rel="noreferrer">Open source</a></>}</p>}
                   {!record.source_name && record.source_url && <p className="research-source"><a href={record.source_url} target="_blank" rel="noreferrer">Open source</a></p>}
+                  {researchKind === 'keyword_observation' && typeof record.evidence?.observed_position === 'number' && <p className="research-source">Observed around result {record.evidence.observed_position}</p>}
                   <p>{record.finding}</p>
                   <time dateTime={record.researched_at}>{new Date(record.researched_at).toLocaleDateString()}</time>
                   <button className="text-button archive-research" type="button" onClick={() => void handleArchiveResearch(record)}>{record.archived_at ? 'Restore note' : 'Archive note'}</button>
@@ -434,11 +455,12 @@ function App() {
                 {researchError && <p className="inline-error" role="alert">{researchError}</p>}
                 <button className="text-button archived-toggle" type="button" onClick={() => void handleLoadResearch(book, !showArchivedResearch)}>{showArchivedResearch ? 'Show active notes' : 'View archived notes'}</button>
                 <form className="research-form" onSubmit={(event) => void handleCreateResearch(event)}>
-                  <label>Note title<input maxLength={160} required value={researchTitle} onChange={(event) => setResearchTitle(event.target.value)} placeholder="What did you research?" /></label>
+                  {researchKind === 'source_note' ? <label>Note title<input maxLength={160} required value={researchTitle} onChange={(event) => setResearchTitle(event.target.value)} placeholder="What did you research?" /></label> : <label>Keyword checked<input maxLength={160} required value={keywordValue} onChange={(event) => setKeywordValue(event.target.value)} placeholder="Enter the search phrase" /></label>}
                   <label>Source name (optional)<input maxLength={160} value={researchSource} onChange={(event) => setResearchSource(event.target.value)} placeholder="For example, Amazon search" /></label>
                   <label>Source link (optional)<input type="url" maxLength={2048} value={researchUrl} onChange={(event) => setResearchUrl(event.target.value)} placeholder="https://" /></label>
+                  {researchKind === 'keyword_observation' && <label>Approximate result position (optional)<input type="number" min="1" step="1" value={keywordPosition} onChange={(event) => setKeywordPosition(event.target.value)} placeholder="For example, 12" /></label>}
                   <label>Finding<textarea rows={3} maxLength={4000} required value={researchFinding} onChange={(event) => setResearchFinding(event.target.value)} placeholder="Record the finding in your own words" /></label>
-                  <button className="secondary-button" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save research note'}</button>
+                  <button className="secondary-button" type="submit" disabled={busy}>{busy ? 'Saving…' : researchKind === 'source_note' ? 'Save research note' : 'Save keyword check'}</button>
                 </form>
               </div>}
             </article>)}</div>

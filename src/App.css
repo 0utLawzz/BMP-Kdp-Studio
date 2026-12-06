@@ -77,6 +77,9 @@ h1 { max-width: 760px; margin: 0; color: var(--ink); font-family: Impact, "Arial
 .research-toggle { margin: 14px 0 0; }
 .research-panel { margin-top: 15px; padding-top: 13px; border-top: 2px solid var(--ink); }
 .research-panel h4 { margin: 0 0 11px; color: var(--ink); font-family: "DM Mono", Consolas, monospace; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+.research-tabs { display: flex; gap: 7px; margin-bottom: 14px; }
+.research-tabs button { padding: 7px 9px; border: 1px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; font-family: "DM Mono", Consolas, monospace; font-size: 8px; font-weight: 700; text-transform: uppercase; }
+.research-tabs button.active { background: var(--violet); color: #fff; }
 .research-note { margin-bottom: 10px; padding: 11px; border: 1.5px solid var(--ink); background: #d7f5e8; }
 .research-note strong { color: var(--ink); font-size: 12px; }
 .research-note p { margin: 7px 0; color: #444353; font-size: 11px; line-height: 1.45; white-space: pre-wrap; }

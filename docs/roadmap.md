@@ -6,11 +6,11 @@ This is a simple owner-operated plan. The app already runs at [bmp-kdp-studio.pa
 
 React/Vite/TypeScript app shell, Supabase authentication and owner allowlist, RLS-protected schema, GitHub CI, Cloudflare Pages deployment, and the initial owner bookshelf.
 
-## Phase 2 — Research workspace: first slice implemented
+## Phase 2 — Research workspace: core manual workflow implemented
 
-- Available now: expand a book card to add/review linked research notes with source name, optional source URL, finding, and date; archive notes and view/restore them later.
+- Available now: expand a book card to add/review linked source notes and manual keyword observations with source name, optional source URL, finding, observation date, and optional approximate position; archive records and view/restore them later.
 - Manual entry only; there is no automatic Amazon/SelfPub Go scraping.
-- Later: dedicated book detail view, verified keyword observations, and simple change reports with source and observation date.
+- Later: dedicated book detail view and simple comparisons/reports across dated keyword observations.
 
 ## Phase 3 — Drive and file references: owner setup needed
 
