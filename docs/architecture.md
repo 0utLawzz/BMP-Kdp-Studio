@@ -28,9 +28,9 @@ Provision the owner in Supabase Auth, then add that Auth user UUID to `studio_ow
 
 ## Google sign-in and Drive setup (owner-run)
 
-The dedicated Google Cloud project `Bright Mindful KDP Studio` has been created in the owner’s second Google account. The existing Gemini project was left untouched. Remaining steps are to enable Google Drive API, configure the OAuth consent screen and test user, create an OAuth web client, and add the Google provider in the correct Supabase project. The exact Supabase callback URL must come from that project’s Auth provider screen; do not guess it.
+The dedicated Google Cloud project `Bright Mindful KDP Studio` and an empty Drive root folder were created in the owner’s second Google account. The existing Gemini project was left untouched. The UI uses Google Identity Services and Google Picker with `drive.file`; the access token stays in module memory until expiry, with no refresh token or local-storage copy. The app lets the owner select the root folder, create per-book folders through the Drive API, and store stable file IDs/link metadata in `drive_files`. Document bytes stay in Drive. The app does not browse or scan unrelated Drive files.
 
-Keep Google identity sign-in and Drive file permission as distinct consent purposes. Whether the selected Supabase/Google flow needs one OAuth client or separate clients must be confirmed during implementation; do not add Drive scopes to sign-in without making the requested access clear. The Drive feature should request `drive.file` where supported. Use the dedicated root folder `Bright Mindful Pages KDP Studio`, create per-book folders, and store stable Drive file IDs in `drive_files`. Avoid broader Drive scopes unless a required feature cannot work with `drive.file`; broader scopes can require Google verification. Never share OAuth secrets, refresh/access tokens, or reset links in chat or source control.
+Keep Google identity sign-in and Drive file permission as distinct consent purposes. One web OAuth client can serve the Supabase redirect and browser token flow when both the exact Supabase callback and deployed JavaScript origin are configured; the client secret belongs only in Supabase. The Drive feature requests `drive.file` when the owner picks the dedicated root folder, then creates per-book folders and stores stable Drive file IDs in `drive_files`. Avoid broader Drive scopes. Never share OAuth secrets, refresh/access tokens, or reset links in chat or source control.
 
 ## Import and recovery
 
@@ -45,6 +45,7 @@ The per-book AI research prompt is generated locally as a text download. Nothing
 ## Hosting and operations
 
 Cloudflare Pages serves the static build and connects to GitHub `main`; current app URL is `https://bmp-kdp-studio.pages.dev/`. Supabase remains database/auth. GitHub Actions runs lint, typecheck, and build. Cloudflare Pages free limits, build limits, bandwidth/function limits, current acceptable-use terms, and commercial eligibility should be reviewed before relying on the free tier. Avoid provider-specific code so the static site can move if needed. No scheduled jobs, AI credentials, or production secrets are configured.
+
 
 
 
