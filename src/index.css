@@ -1,0 +1,29 @@
+:root {
+  font-family: "Space Grotesk", "Segoe UI", Arial, sans-serif;
+  color: #171725;
+  background: #f5f1e8;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  font-weight: 400;
+  --ink: #171725;
+  --paper: #f5f1e8;
+  --paper-deep: #eae1ff;
+  --panel: #fffdf6;
+  --violet: #7048e8;
+  --coral: #da5a4e;
+  --mint: #62cda8;
+  --sun: #f5ce57;
+  --line: 2px solid var(--ink);
+  --line-heavy: 3px solid var(--ink);
+  --shadow: 6px 6px 0 var(--ink);
+  --shadow-small: 3px 3px 0 var(--ink);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; background: var(--paper); }
+a { color: inherit; text-decoration: none; }
+button, input { font: inherit; }
+button { -webkit-tap-highlight-color: transparent; }

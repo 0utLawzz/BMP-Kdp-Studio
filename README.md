@@ -5,7 +5,7 @@ Private, single-owner web app foundation for organizing publishing research and 
 ## Phase 1 status
 
 - In progress: React + Vite + TypeScript app shell and repository documentation.
-- Supabase project and empty-schema baseline exist. Authentication providers, owner allowlist, Google Drive, GitHub push and Vercel deployment are still pending.
+- Supabase project and RLS-protected schema baseline exist. Authentication providers and owner allowlist, Google Drive, remote code push, and Vercel deployment remain pending.
 - Excluded from Phase 1: dashboard features, book workflows, calculators, AI, scheduled jobs, import UI and production deployment.
 
 ## Local setup
@@ -22,4 +22,3 @@ Never put a Supabase service-role key, Google OAuth secret, or access token in a
 Run `npm run lint`, `npx tsc -b`, and `npm run build` before merging foundation changes.
 
 See `docs/` for architecture decisions, setup requirements, security boundaries, recovery and the Phase 1 checklist.
-
