@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { supabase, supabaseConfigured } from './lib/supabase'
 import './App.css'
@@ -11,6 +11,16 @@ type Book = {
   notes: string
   created_at: string
   updated_at: string
+}
+type ResearchRecord = {
+  id: string
+  book_id: string
+  title: string
+  source_name: string | null
+  source_url: string | null
+  finding: string
+  researched_at: string
+  archived_at: string | null
 }
 type View = 'loading' | 'signed-out' | 'owner' | 'denied' | 'unavailable' | 'reset'
 
@@ -38,16 +48,32 @@ function App() {
   const [newTitle, setNewTitle] = useState('')
   const [newNotes, setNewNotes] = useState('')
   const [newStatus, setNewStatus] = useState<BookStatus>('idea')
+  const [researchBookId, setResearchBookId] = useState<string | null>(null)
+  const [researchRecords, setResearchRecords] = useState<ResearchRecord[]>([])
+  const [researchLoading, setResearchLoading] = useState(false)
+  const [researchError, setResearchError] = useState('')
+  const [researchTitle, setResearchTitle] = useState('')
+  const [researchSource, setResearchSource] = useState('')
+  const [researchUrl, setResearchUrl] = useState('')
+  const [researchFinding, setResearchFinding] = useState('')
+  const ownerIdRef = useRef<string | null>(null)
+  const bookLoadIdRef = useRef(0)
+  const researchLoadIdRef = useRef(0)
+  const researchBookIdRef = useRef<string | null>(null)
+  const authRunRef = useRef(0)
 
-  const loadBooks = async () => {
-    if (!supabase) return
+  const loadBooks = async (ownerId = ownerIdRef.current) => {
+    if (!supabase || !ownerId) return
+    const requestId = ++bookLoadIdRef.current
     setBooksLoading(true)
     setBookError('')
     const { data, error } = await supabase
       .from('books')
       .select('id,title,status,notes,created_at,updated_at')
+      .eq('owner_id', ownerId)
       .is('archived_at', null)
       .order('updated_at', { ascending: false })
+    if (requestId !== bookLoadIdRef.current || ownerIdRef.current !== ownerId) return
     if (error) {
       setBookError('Your book list could not load. Please try again.')
     } else {
@@ -61,39 +87,65 @@ function App() {
     if (!client) return
 
     let alive = true
-    const verifyOwner = async () => {
+    const clearOwnerData = () => {
+      ownerIdRef.current = null
+      bookLoadIdRef.current += 1
+      setBooks([])
+      setResearchRecords([])
+      setResearchBookId(null)
+      researchBookIdRef.current = null
+      researchLoadIdRef.current += 1
+      setBooksLoading(false)
+    }
+    const verifyOwner = async (run: number) => {
       const { data: { session } } = await client.auth.getSession()
-      if (!alive) return
+      if (!alive || authRunRef.current !== run) return
       if (!session) {
+        clearOwnerData()
         setView('signed-out')
-        setBooks([])
         return
       }
       const { data, error } = await client.rpc('is_studio_owner')
-      if (!alive) return
+      const { data: { session: currentSession } } = await client.auth.getSession()
+      if (!alive || authRunRef.current !== run || currentSession?.user.id !== session.user.id) return
       if (error) {
+        clearOwnerData()
         setMessage('Could not verify the owner account. Please try again later.')
         setView('denied')
       } else if (data === true) {
+        ownerIdRef.current = session.user.id
         setView('owner')
-        void loadBooks()
+        void loadBooks(session.user.id)
       } else {
+        clearOwnerData()
         await client.auth.signOut()
-        if (!alive) return
+        if (!alive || authRunRef.current !== run) return
         setView('denied')
       }
     }
 
-    void verifyOwner()
-    const { data: { subscription } } = client.auth.onAuthStateChange((event) => {
+    void verifyOwner(++authRunRef.current)
+    const { data: { subscription } } = client.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY') {
+        authRunRef.current += 1
+        clearOwnerData()
         setView('reset')
         return
       }
-      window.setTimeout(() => void verifyOwner(), 0)
+      if (event === 'SIGNED_OUT') {
+        authRunRef.current += 1
+        clearOwnerData()
+        setView('signed-out')
+        return
+      }
+      if (session?.user.id !== ownerIdRef.current) clearOwnerData()
+      window.setTimeout(() => void verifyOwner(++authRunRef.current), 0)
     })
     return () => {
       alive = false
+      authRunRef.current += 1
+      bookLoadIdRef.current += 1
+      researchLoadIdRef.current += 1
       subscription.unsubscribe()
     }
   }, [])
@@ -172,6 +224,11 @@ function App() {
       setBusy(false)
       return
     }
+    if (ownerIdRef.current !== user.id) {
+      setBookError('Your owner access changed. Please sign in again before saving.')
+      setBusy(false)
+      return
+    }
     const { error } = await supabase.from('books').insert({
       owner_id: user.id,
       title,
@@ -203,9 +260,88 @@ function App() {
 
   const handleSignOut = async () => {
     if (!supabase) return
-    await supabase.auth.signOut()
+    authRunRef.current += 1
+    ownerIdRef.current = null
+    bookLoadIdRef.current += 1
+    researchLoadIdRef.current += 1
+    researchBookIdRef.current = null
     setBooks([])
+    setResearchRecords([])
+    setResearchBookId(null)
+    setBooksLoading(false)
+    setResearchLoading(false)
+    await supabase.auth.signOut()
     setView('signed-out')
+  }
+
+  const handleLoadResearch = async (book: Book) => {
+    if (!supabase || !ownerIdRef.current) return
+    if (researchBookId === book.id) {
+      researchBookIdRef.current = null
+      researchLoadIdRef.current += 1
+      setResearchBookId(null)
+      setResearchRecords([])
+      setResearchLoading(false)
+      setResearchError('')
+      return
+    }
+    researchBookIdRef.current = book.id
+    const requestId = ++researchLoadIdRef.current
+    setResearchBookId(book.id)
+    setResearchLoading(true)
+    setResearchError('')
+    setResearchRecords([])
+    const ownerId = ownerIdRef.current
+    const { data, error } = await supabase.from('research_records')
+      .select('id,book_id,title,source_name,source_url,finding,researched_at,archived_at')
+      .eq('owner_id', ownerId)
+      .eq('book_id', book.id)
+      .is('archived_at', null)
+      .order('researched_at', { ascending: false })
+    if (ownerIdRef.current !== ownerId || researchBookIdRef.current !== book.id || requestId !== researchLoadIdRef.current) return
+    if (error) setResearchError('Research notes could not load. Please try again.')
+    else setResearchRecords((data ?? []) as ResearchRecord[])
+    setResearchLoading(false)
+  }
+
+  const handleCreateResearch = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!supabase || !researchBookId || !ownerIdRef.current) return
+    const ownerId = ownerIdRef.current
+    setBusy(true)
+    setResearchError('')
+    const { error } = await supabase.from('research_records').insert({
+      owner_id: ownerId,
+      book_id: researchBookId,
+      record_type: 'source_note',
+      title: researchTitle.trim(),
+      source_name: researchSource.trim() || null,
+      source_url: researchUrl.trim() || null,
+      finding: researchFinding.trim(),
+    })
+    if (ownerIdRef.current !== ownerId) {
+      setBusy(false)
+      return
+    }
+    if (error) setResearchError('The research note could not be saved. Please try again.')
+    else {
+      setResearchTitle('')
+      setResearchSource('')
+      setResearchUrl('')
+      setResearchFinding('')
+      const requestId = ++researchLoadIdRef.current
+      const { data, error: reloadError } = await supabase.from('research_records')
+        .select('id,book_id,title,source_name,source_url,finding,researched_at,archived_at')
+        .eq('owner_id', ownerId)
+        .eq('book_id', researchBookId)
+        .is('archived_at', null)
+        .order('researched_at', { ascending: false })
+      if (ownerIdRef.current === ownerId && researchBookIdRef.current === researchBookId && requestId === researchLoadIdRef.current) {
+        if (reloadError) setResearchError('The note was saved, but the list could not refresh. Reopen research notes to reload it.')
+        else setResearchRecords((data ?? []) as ResearchRecord[])
+      }
+    }
+    setBusy(false)
   }
 
   return (
@@ -252,6 +388,25 @@ function App() {
               <h3>{book.title}</h3>
               {book.notes && <p className="book-notes">{book.notes}</p>}
               <label className="stage-select">Move to<select value={bookStatuses.some((status) => status.value === book.status) ? book.status : 'idea'} onChange={(event) => void handleStatusChange(book, event.target.value as BookStatus)}>{bookStatuses.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}</select></label>
+              <button className="text-button research-toggle" type="button" onClick={() => void handleLoadResearch(book)}>{researchBookId === book.id ? 'Hide research notes' : 'Research notes'}</button>
+              {researchBookId === book.id && <div className="research-panel">
+                <h4>Research notes</h4>
+                {researchLoading ? <p role="status">Loading notes…</p> : researchRecords.length ? researchRecords.map((record) => <article className="research-note" key={record.id}>
+                  <strong>{record.title}</strong>
+                  {record.source_name && <p className="research-source">{record.source_name}{record.source_url && <> · <a href={record.source_url} target="_blank" rel="noreferrer">Open source</a></>}</p>}
+                  {!record.source_name && record.source_url && <p className="research-source"><a href={record.source_url} target="_blank" rel="noreferrer">Open source</a></p>}
+                  <p>{record.finding}</p>
+                  <time dateTime={record.researched_at}>{new Date(record.researched_at).toLocaleDateString()}</time>
+                </article>) : <p>No saved notes yet. Add the source and what you found below.</p>}
+                {researchError && <p className="inline-error" role="alert">{researchError}</p>}
+                <form className="research-form" onSubmit={(event) => void handleCreateResearch(event)}>
+                  <label>Note title<input maxLength={160} required value={researchTitle} onChange={(event) => setResearchTitle(event.target.value)} placeholder="What did you research?" /></label>
+                  <label>Source name (optional)<input maxLength={160} value={researchSource} onChange={(event) => setResearchSource(event.target.value)} placeholder="For example, Amazon search" /></label>
+                  <label>Source link (optional)<input type="url" maxLength={2048} value={researchUrl} onChange={(event) => setResearchUrl(event.target.value)} placeholder="https://" /></label>
+                  <label>Finding<textarea rows={3} maxLength={4000} required value={researchFinding} onChange={(event) => setResearchFinding(event.target.value)} placeholder="Record the finding in your own words" /></label>
+                  <button className="secondary-button" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save research note'}</button>
+                </form>
+              </div>}
             </article>)}</div>
           ) : (
             <div className="empty-state"><div className="empty-mark" aria-hidden="true">✳</div><h3>{search ? 'No books match that search.' : 'Your bookshelf is ready.'}</h3><p>{search ? 'Try a different title or clear the search.' : 'Add one idea you’re exploring. You can change its stage as your research develops.'}</p>{!search && <button className="secondary-button" type="button" onClick={() => setShowNewBook(true)}>Add your first book</button>}</div>
@@ -283,4 +438,5 @@ function App() {
 }
 
 export default App
+
 
