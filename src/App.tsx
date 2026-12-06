@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 17865)
-Total output lines: 1064
-
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { supabase, supabaseConfigured } from './lib/supabase'
@@ -732,7 +729,90 @@ function App() {
     const rows: (string | number | null)[][] = [['Record type', 'Book', 'Stage or status', 'Title', 'Notes or finding', 'Source', 'Source link', 'Observed position', 'Record date', 'Due date']]
     for (const book of booksResult.data ?? []) rows.push(['Book', book.title, book.status, book.title, book.notes, '', '', '', book.updated_at, ''])
     for (const record of researchResult.data ?? []) rows.push([record.record_type, bookTitles.get(record.book_id ?? '') ?? '', '', record.title, record.finding, record.source_name, record.source_url, typeof record.evidence?.observed_position === 'number' ? record.evidence.observed_position : '', record.researched_at, ''])
-    for (const task of tasksResult.data ?? []) rows.push(['Ch…1865 tokens truncated…tles. Nothing was imported.'); setBusy(false); return }
+    for (const task of tasksResult.data ?? []) rows.push(['Checklist', bookTitles.get(task.book_id ?? '') ?? '', task.status, task.title, '', '', '', '', task.created_at, task.due_at])
+    const csvCell = (value: string | number | null) => {
+      let cell = String(value ?? '')
+      if (/^[\s]*[=+\-@\t\r]/.test(cell)) cell = `'${cell}`
+      return `"${cell.replaceAll('"', '""')}"`
+    }
+    const csv = `\uFEFF${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}`
+    const href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = href
+    link.download = `bmp-kdp-studio-report-${new Date().toISOString().slice(0, 10)}.csv`
+    document.body.append(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(href), 1000)
+    setReportMessage('Report downloaded. It includes active books, research notes, and checklist items.')
+    setBusy(false)
+  }
+
+  const handleDownloadResearchPrompt = (book: Book) => {
+    const prompt = `You are a careful research assistant helping plan a Kindle Direct Publishing book.\n\nWorking title or topic: ${book.title}\nOwner notes: ${book.notes || 'None provided'}\n\nResearch the topic using public, currently available sources. Do not claim access to private Amazon data or invent sales, search-volume, ranking, or competition numbers. Separate observed facts from estimates and hypotheses. For every factual claim, include the direct source URL, page or publisher name, and the date checked. If you cannot verify something, say so.\n\nPlease prepare:\n1. A short audience and reader-needs summary.\n2. Three possible book angles, with evidence and uncertainty for each.\n3. A small set of relevant search phrases, explaining how each was derived and what still needs manual marketplace checking.\n4. A few comparable public listings or books, if reliably identifiable, with source links and a brief factual comparison.\n5. Any content, policy, or rights questions the owner should check before creating a book.\n\nKeep the output practical and concise. Do not write the manuscript, make publishing decisions, access accounts, or present estimates as verified results. The owner will manually check the sources and decide what to use.`
+    const fileName = book.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'book'
+    const href = URL.createObjectURL(new Blob([prompt], { type: 'text/plain;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = href
+    link.download = `bmp-research-prompt-${fileName}.txt`
+    document.body.append(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(href), 1000)
+    setReportMessage('Research prompt downloaded. You choose whether to share it with an AI service.')
+  }
+
+  const handleReadBackup = async (file: File | undefined) => {
+    setRestoreData(null)
+    setRestoreDuplicates([])
+    setRestoreError('')
+    setRestoreMessage('')
+    setRestoreFileName(file?.name ?? '')
+    if (!file) return
+    if (file.size > 5 * 1024 * 1024) { setRestoreError('Choose a backup smaller than 5 MB.'); return }
+    try {
+      const parsed: unknown = JSON.parse(await file.text())
+      if (!parsed || typeof parsed !== 'object' || !('format' in parsed) || parsed.format !== 'bright-mindful-pages-kdp-studio-backup' || !('version' in parsed) || parsed.version !== 1 || !('records' in parsed) || !parsed.records || typeof parsed.records !== 'object') throw new Error('This is not a supported Studio backup file.')
+      const records = parsed.records as Record<string, unknown>
+      const books = records.books
+      const research = records.research_records
+      const tasks = records.tasks
+      if (!Array.isArray(books) || !Array.isArray(research) || !Array.isArray(tasks)) throw new Error('The backup is missing books, research notes, or checklist records.')
+      if (books.length > 500 || research.length > 2500 || tasks.length > 2500) throw new Error('This file is larger than the current import limit (500 books, 2,500 notes, 2,500 tasks).')
+      const validDate = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value))
+      const validBooks = books.every((item) => item && typeof item === 'object' && typeof item.id === 'string' && typeof item.title === 'string' && item.title.trim() && item.title.length <= 160 && typeof item.status === 'string' && typeof item.notes === 'string' && item.notes.length <= 2000 && validDate(item.created_at) && validDate(item.updated_at) && (item.archived_at === null || validDate(item.archived_at)))
+      const validResearch = research.every((item) => item && typeof item === 'object' && typeof item.id === 'string' && (item.book_id === null || typeof item.book_id === 'string') && typeof item.record_type === 'string' && typeof item.title === 'string' && item.title.length <= 160 && typeof item.finding === 'string' && item.finding.length <= 4000 && validDate(item.researched_at) && (item.archived_at === null || validDate(item.archived_at)) && item.evidence && typeof item.evidence === 'object' && (item.source_url === null || item.source_url === undefined || (typeof item.source_url === 'string' && item.source_url.length <= 2048)))
+      const validTasks = tasks.every((item) => item && typeof item === 'object' && typeof item.id === 'string' && (item.book_id === null || typeof item.book_id === 'string') && typeof item.title === 'string' && item.title.length <= 200 && typeof item.status === 'string' && (item.due_at === null || item.due_at === undefined || validDate(item.due_at)) && (item.archived_at === null || validDate(item.archived_at)))
+      if (!validBooks || !validResearch || !validTasks) throw new Error('One or more records do not match the backup format. Nothing was imported.')
+      const ownerId = ownerIdRef.current
+      if (!supabase || !ownerId) throw new Error('Your owner sign-in ended. Sign in again before choosing a backup.')
+      const { data: existing, error } = await supabase.from('books').select('title').eq('owner_id', ownerId)
+      if (error || ownerIdRef.current !== ownerId) throw new Error('Could not check for duplicate titles. Please try again.')
+      const titles = new Set((existing ?? []).map((book) => book.title.trim().toLocaleLowerCase()))
+      const fileTitles = new Set<string>()
+      const duplicates: string[] = []
+      for (const book of books as BackupBook[]) {
+        const title = book.title.trim()
+        const key = title.toLocaleLowerCase()
+        if (titles.has(key) || fileTitles.has(key)) duplicates.push(title)
+        fileTitles.add(key)
+      }
+      setRestoreDuplicates([...new Set(duplicates)])
+      setRestoreData({ books: books as BackupBook[], research_records: research as BackupResearch[], tasks: tasks as BackupTask[] })
+    } catch (error) {
+      setRestoreError(error instanceof Error ? error.message : 'This file could not be read as a Studio backup.')
+    }
+  }
+
+  const handleApplyBackup = async () => {
+    if (!supabase || !restoreData || !ownerIdRef.current) return
+    const client = supabase
+    const ownerId = ownerIdRef.current
+    setBusy(true)
+    setRestoreError('')
+    setRestoreMessage('Restoring records…')
+    const { data: currentBooks, error: bookReadError } = await supabase.from('books').select('id,title').eq('owner_id', ownerId)
+    if (bookReadError || ownerIdRef.current !== ownerId) { setRestoreError('Could not check existing titles. Nothing was imported.'); setBusy(false); return }
     const existingTitles = new Set((currentBooks ?? []).map((book) => book.title.trim().toLocaleLowerCase()))
     const seenTitles = new Set<string>()
     const eligible = restoreData.books.filter((book) => {
@@ -974,7 +1054,6 @@ function App() {
 }
 
 export default App
-
 
 
 
