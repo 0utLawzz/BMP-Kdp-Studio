@@ -7,7 +7,7 @@ Status: approved; implementation in progress. Last reviewed: 2026-12-06.
 - **Product:** single-owner research-first KDP planning control center, starting from a clean slate. SelfPub Go workflows are inspiration; this is not a clone and no SelfPub Go API is assumed.
 - **Frontend:** React + Vite + TypeScript, built as a static single-page app.
 - **Identity and structured data:** Supabase Auth + Postgres. Email/password and Google sign-in are intended; public sign-up and team roles stay disabled. A single owner allowlist gates all app data.
-- **Files:** Google Drive is the primary document store. The owner will authorize Google Drive separately from identity sign-in and create one dedicated root folder. Store stable Drive file IDs and relationships in Postgres; never mirror manuscript content into the database.
+- **Files:** Google Drive is the primary document store. The empty dedicated root folder already exists in the owner’s second Google account. The owner will authorize Drive separately from identity sign-in. Store stable Drive file IDs and relationships in Postgres; never mirror manuscript content into the database.
 - **Hosting:** Cloudflare Pages, free-first static hosting connected to GitHub. Its free usage limits and current terms must be reviewed; free-tier commercial eligibility is not assumed. Static hosting means no persistent server or background jobs.
 - **Repository:** public GitHub repo at `0utLawzz/bmp-kdp-studio`. Source is visible; no license has been chosen, so the repo should not be described as open-source licensed.
 - **Control:** owner manually creates and compiles books. AI support is for research, verification, keyword monitoring, and reporting, with manual review. Ads/promotions and scheduled automation are excluded for now. The app must remain useful without AI.
@@ -45,5 +45,6 @@ The per-book AI research prompt is generated locally as a text download. Nothing
 ## Hosting and operations
 
 Cloudflare Pages serves the static build and connects to GitHub `main`; current app URL is `https://bmp-kdp-studio.pages.dev/`. Supabase remains database/auth. GitHub Actions runs lint, typecheck, and build. Cloudflare Pages free limits, build limits, bandwidth/function limits, current acceptable-use terms, and commercial eligibility should be reviewed before relying on the free tier. Avoid provider-specific code so the static site can move if needed. No scheduled jobs, AI credentials, or production secrets are configured.
+
 
 

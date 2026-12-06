@@ -15,7 +15,7 @@ React/Vite/TypeScript app shell, Supabase authentication and owner allowlist, RL
 
 ## Phase 3 — Drive and file references: owner setup needed
 
-Build Drive consent and file/folder references after the owner configures Google Cloud OAuth and creates the dedicated Studio root folder. The owner must have their Google account available for consent. Until then, the rest of the Studio works without file syncing.
+Build Drive consent and file/folder references after Google Cloud OAuth and the Supabase provider/redirect setup are complete. The empty dedicated Studio root folder already exists in the owner’s second Google account. The owner must be available to grant Drive consent. Until then, the rest of the Studio works without file syncing.
 
 ## Phase 4 — Planning and recovery helpers: first slices implemented
 
@@ -42,10 +42,11 @@ Keep downloaded JSON backups in a private place outside the app. Restore adds re
 1. The dedicated Google Cloud project `Bright Mindful KDP Studio` already exists in the second Google account. Select that project and enable the Drive API. If Google shows a required Terms acceptance, review and accept it yourself.
 2. Configure the OAuth consent screen with the Studio name, owner contact, and your account as a test user; keep the app in testing while it is owner-only.
 3. In Supabase Auth, enable Google provider and use a Google OAuth web client. Copy the exact callback URL from Supabase into Google Cloud, and add the deployed app URL to Supabase redirect allowlists. The Supabase connector currently cannot access the supplied project, so reconnect it to the second account if you want the setup completed through this chat.
-4. Create a new Drive folder named `Bright Mindful Pages KDP Studio`; keep its folder ID private. Direct Drive consent is separate from Google sign-in; approve only the `drive.file` permission when the flow asks, if it supports the required create/picker behavior.
+4. The new empty Drive folder `Bright Mindful Pages KDP Studio` has been created. Keep its folder ID private. Direct Drive consent is separate from Google sign-in; approve only the `drive.file` permission when the flow asks, if it supports the required create/picker behavior.
 5. Never send client secrets, tokens, reset links, or private folder IDs in chat. Once provider setup is complete, say “Google sign-in and Drive setup are ready”; then Drive references can be implemented and checked.
 
 If any step displays an error, send a screenshot with secrets and tokens hidden. Never paste OAuth secrets, reset links, access tokens, or service-role keys into chat or GitHub.
+
 
 
 
