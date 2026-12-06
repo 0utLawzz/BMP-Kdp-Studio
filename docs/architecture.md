@@ -1,49 +1,48 @@
-# Architecture decisions
+# Architecture decision record
 
-Status: approved direction; Phase 1 is being prepared.
+Status: approved; implementation in progress. Last reviewed: 2026-12-06.
 
 ## Decisions
 
-- Fresh start. Do not import the old 15-book data or reuse the prior KDP Hub relationships/workflow.
-- Private web app: React + Vite + TypeScript.
-- Supabase Auth and PostgreSQL hold identity and structured records.
-- Google Drive is the primary home for book documents. A new dedicated root folder will contain per-book folders; records retain Drive IDs.
-- Vercel is the chosen static hosting target. The connected account is on Hobby, which Vercel restricts to personal/non-commercial use; this publishing studio requires an eligible Pro/Enterprise plan before deployment.
-- New private GitHub repository; no old repository is presumed to be the source.
-- Single owner at first, email/password and Google login, no public sign-up or team roles.
-- SelfPub Go is a workflow inspiration and potential manual research source. No API is assumed.
-- The owner creates and compiles books. AI research, verification, keyword monitoring, reporting, imports and scheduled automation are later phases.
-- Free-first; the app and records must remain usable without AI.
+- **Product:** single-owner research-first KDP planning control center, starting from a clean slate. SelfPub Go workflows are inspiration; this is not a clone and no SelfPub Go API is assumed.
+- **Frontend:** React + Vite + TypeScript, built as a static single-page app.
+- **Identity and structured data:** Supabase Auth + Postgres. Email/password and Google sign-in are intended; public sign-up and team roles stay disabled. A single owner allowlist gates all app data.
+- **Files:** Google Drive is the primary document store. The owner will authorize Google Drive separately from identity sign-in and create one dedicated root folder. Store stable Drive file IDs and relationships in Postgres; never mirror manuscript content into the database.
+- **Hosting:** Cloudflare Pages, free-first static hosting connected to GitHub. Its free usage limits and current terms must be reviewed; free-tier commercial eligibility is not assumed. Static hosting means no persistent server or background jobs.
+- **Repository:** public GitHub repo at `0utLawzz/bmp-kdp-studio`. Source is visible; no license has been chosen, so the repo should not be described as open-source licensed.
+- **Control:** owner manually creates and compiles books. AI support is for research, verification, keyword monitoring, and reporting, with manual review. Ads/promotions and scheduled automation are excluded for now. The app must remain useful without AI.
 
 ## Data flow
 
-The signed-in owner uses the web app. The app reads/writes structured records through Supabase with owner-scoped row-level security. Drive holds document bytes; the database stores Drive IDs and relationships. Drive authorization is a separate consent from Google sign-in. Later Drive API calls should be mediated server-side and use the narrowest feasible scope. The database does not store manuscript contents.
+Owner opens the Cloudflare Pages app → signs in through Supabase Auth → browser uses the public Supabase publishable key → Postgres RLS checks the owner allowlist on every row. For future Drive work, the owner grants the narrowest practical OAuth scope; the app stores a Drive file ID in Postgres while document bytes remain in Drive. Drive consent is separate from Google identity consent. No privileged key belongs in the browser.
 
-## Initial entities
+## Initial records and security boundaries
 
-`studio_owners`, `books`, `research_records`, `tasks`, `drive_files`, `import_batches`, and append-only `activity_log`. Every exposed record carries `owner_id`; use UUID primary keys, timestamps, soft archive fields and explicit foreign keys. Future imports require versioned JSON/CSV schemas, preview, validation, duplicate detection, owner approval, batch tracking and rollback/recovery.
+The baseline schema contains `studio_owners`, `books`, `research_records`, `tasks`, `drive_files`, `import_batches`, and `activity_log`. UUIDs are primary identifiers; records use owner IDs, timestamps, foreign keys, and soft archive fields where applicable. Activity log supports authenticated select/insert only, with no update/delete grant. Every browser-exposed table has RLS and owner policies. Authorization uses the database allowlist and never editable user metadata.
 
-## Security and account recovery
+Only build features on the tables that are needed. Avoid adding team/role abstractions or storing full document contents. Future import UI must use versioned JSON/CSV schemas, preview, validation, duplicate detection, explicit owner approval, import batch records, and rollback/restore guidance.
 
-- Disable public sign-up in Supabase Auth. Provision the initial owner deliberately and add that Auth UUID to `studio_owners`.
-- All application tables have RLS. The migration's owner check rejects authenticated users absent from the allowlist.
-- Do not use editable user metadata for authorization. Do not put service-role keys, OAuth secrets, or tokens in the client bundle or Git.
-- Recovery uses Supabase's reset email to the verified owner mailbox; keep that mailbox and Google account recovery methods current.
-- Google identity sign-in grants basic identity only. Drive file access must have its own consent, purpose and scope.
+## Sign-in and recovery
 
-## Google setup (later, owner controlled)
+Provision the owner in Supabase Auth, then add that Auth user UUID to `studio_owners`. Keep public sign-up disabled. Email/password recovery uses a reset link sent to the verified mailbox; recovery requires access to that mailbox and the Supabase dashboard as fallback. Keep Google account recovery methods current. Google identity sign-in only provides identity; Drive needs separate consent. OAuth consent must identify the app, request the smallest scopes, and use the correct deployed redirect URL. Google may require test-user setup or verification depending on requested scopes and audience.
 
-1. Create a dedicated Google Cloud project and enable Drive API.
-2. Configure consent screen with owner contact and minimum scopes; use the owner as the development test user.
-3. Configure OAuth client IDs and exact authorized origins/redirect URLs once Supabase and Vercel URLs are known.
-4. Create the new Drive root folder and note its ID. Create per-book folders under it.
-5. Request `drive.file` if the selected picker/create workflow supports it. Broader Drive scope requires a fresh review of necessity and Google's verification requirements.
+## Google Drive setup (future, owner-run)
 
-## Backups / recovery
+1. Create a dedicated Google Cloud project and enable Google Drive API.
+2. Configure the OAuth consent screen, owner contact, app name, and test user.
+3. Create a web OAuth client; use exact Supabase callback URL and the Studio’s exact origin/redirect allowlist.
+4. Add provider credentials to Supabase Auth settings, never to GitHub or a `VITE_` variable.
+5. Create a new root folder named `Bright Mindful Pages KDP Studio` and note the folder ID privately.
+6. Request `drive.file` where the chosen create/picker flow permits it. Revisit the scope if access to pre-existing files is required; broader scopes can trigger Google verification requirements.
+7. Create per-book folders under the dedicated root and store returned Drive file IDs in `drive_files`.
 
-Export database dumps regularly with Supabase CLI and keep them outside Supabase. Supabase Free can pause after low activity and does not include automatic backups. For recovery: resume or create a project, apply checked-in migrations, restore the latest known-good dump, then reconcile Drive file IDs and folders from the dedicated Drive tree. Back up critical Drive documents independently; use Drive history/trash where applicable. Keep import originals and batch receipts for rollback.
+## Import and recovery
 
-## Hosting
+No previous 15-book data or KDP Hub structure will be imported. When import tooling is built, it must present a preview, validation errors, duplicate matches, and a clear Apply action; keep each import batch and original file available so records can be restored or reapplied safely. Deletions should be soft archives unless the owner explicitly purges them.
 
-Vercel serves the static SPA; Supabase remains the data/auth service. No server API is required for the Phase 1 shell. Before deployment, check the current Vercel plan terms, use eligibility, build limits, and whether the publishing business use requires a paid plan. Do not put privileged credentials in `VITE_` environment variables.
+Keep independent database exports outside Supabase and organize Drive backups separately. Supabase Free can pause inactive projects and does not provide automatic backups; export availability/retention can change by plan. Recovery: resume or recreate Supabase, apply checked-in migrations, restore a known-good database export, confirm the owner allowlist and RLS, then reconcile Drive IDs against the dedicated root. Test recovery using a copy before relying on it.
+
+## Hosting and operations
+
+Cloudflare Pages serves the static build and connects to GitHub `main`; current app URL is `https://bmp-kdp-studio.pages.dev/`. Supabase remains database/auth. GitHub Actions runs lint, typecheck, and build. Cloudflare Pages free limits, build limits, bandwidth/function limits, current acceptable-use terms, and commercial eligibility should be reviewed before relying on the free tier. Avoid provider-specific code so the static site can move if needed. No scheduled jobs, AI credentials, or production secrets are configured.
 

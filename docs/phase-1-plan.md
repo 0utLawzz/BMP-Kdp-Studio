@@ -1,19 +1,30 @@
-# Phase 1 execution checklist
+# Phase 1: Foundation (complete)
 
-Phase 1 establishes a secure foundation only. It excludes feature dashboards, book workflow screens, calculators, AI, scheduled jobs, import UI and production deployment.
+Phase 1 established the app shell, owner access, the first protected database schema, CI checks, and a live static deployment.
 
-1. **Repository foundation** — new private repo, README, architecture, security/recovery and project log. Verify visibility is private and the fresh-start boundaries are documented.
-2. **App shell** — React/Vite/TypeScript, responsive app shell and environment template. Verify local start/build and absence of credentials in tracked files.
-3. **Database baseline** — versioned migration and owner-scoped RLS for every exposed table. Verify migration applies and a non-allowlisted user cannot read/write records.
-4. **Authentication** — email/password, Google identity sign-in, sign-out and password recovery; public signup disabled; owner allowlist enforced. Verify both login methods and denied access for any non-owner.
-5. **Health check** — report UI/backend configuration status without revealing keys. Verify unavailable backend is reported safely.
-6. **CI/basic checks** — install, lint, typecheck and production build on each change. Verify clean checkout passes.
-7. **Owner review and project log** — record decisions, checks, known limits and next step. Owner follows setup/recovery instructions before any deployment.
+## Completed
 
-## Current external setup
+- React + Vite + TypeScript repository and responsive visual shell.
+- Supabase Auth email/password sign-in and recovery flow; Google sign-in is wired in the app but requires provider setup.
+- Single-owner allowlist and RLS-protected tables with append-only activity-log permissions.
+- Owner bookshelf: list, search, add book idea, and change stage.
+- GitHub Actions lint, typecheck, and production build checks.
+- Cloudflare Pages deployment at [bmp-kdp-studio.pages.dev](https://bmp-kdp-studio.pages.dev/).
+- Public repo description and website link. Social preview image is included at `public/social-preview.png`; GitHub upload is pending one Chrome extension file-access setting.
 
-- The private GitHub repository now contains the foundation source on `main`.
-- The Supabase project exists and the foundation schema migration is applied. The owner allowlist is empty; Auth providers and an owner account still need setup.
-- Google Cloud project, Google Drive root folder, Vercel project and deployment have not been created.
-- The connected Vercel account is on Hobby. Its terms exclude commercial projects; deploy only after the account is on an eligible Pro/Enterprise plan or the hosting choice changes.
+## Phase 1 acceptance checks
+
+- `npm run lint`, `npx tsc -b`, and `npm run build` complete successfully.
+- Signed-out users see sign-in; non-allowlisted accounts are denied by the database owner check.
+- An allowlisted owner can load books, create one, search, and update its stage.
+- CI passes and the main branch deploys to Cloudflare Pages.
+- No service-role key or OAuth secret appears in the browser bundle or tracked files.
+
+## Owner follow-up
+
+1. Turn on Chrome extension **Allow access to file URLs** for ChatGPT, then tell me “ready”; I can finish the GitHub Social preview upload.
+2. Before using Google sign-in, configure Google as a Supabase Auth provider and add the Studio’s deployed URL to the allowed redirect URLs.
+3. Create the dedicated Google Cloud project and new Drive root folder only when starting the Drive integration; see `docs/roadmap.md`.
+
+The app can be used without Google Drive or AI integrations. Scheduled jobs and old-data imports remain deferred.
 
