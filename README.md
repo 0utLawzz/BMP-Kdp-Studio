@@ -11,8 +11,8 @@ The project starts fresh. It does not reuse the previous 15-book dataset or KDP 
 - Live app: [bmp-kdp-studio.pages.dev](https://bmp-kdp-studio.pages.dev/)
 - Hosting: Cloudflare Pages, connected to GitHub `main` for builds.
 - Authentication and data: Supabase Auth and Postgres with owner-only row-level security.
-- Current features: sign in, view/search the bookshelf, create a book idea, change its stage, add/view research notes, manually record keyword checks and compare prior positions, manage per-book production checklist items, download a structured JSON backup, and preview/restore Studio backups with duplicate checks and undo.
-- Next: dedicated book details, a simple manual report, then Drive references after owner setup.
+- Current features: sign in, view/search the bookshelf, create a book idea, change its stage, add/view research notes, manually record keyword checks and compare prior positions, manage per-book production checklist items, download/restore a structured JSON backup with duplicate checks and undo, and download a CSV report.
+- Next: dedicated book details, then Drive references after owner setup.
 - Google Drive integration is not configured yet. Do not expect documents to sync until the owner completes the setup steps in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Owner setup

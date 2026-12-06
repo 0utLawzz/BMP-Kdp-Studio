@@ -58,6 +58,7 @@ function App() {
   const [booksLoading, setBooksLoading] = useState(false)
   const [bookError, setBookError] = useState('')
   const [backupMessage, setBackupMessage] = useState('')
+  const [reportMessage, setReportMessage] = useState('')
   const [showRestore, setShowRestore] = useState(false)
   const [restoreFileName, setRestoreFileName] = useState('')
   const [restoreData, setRestoreData] = useState<ParsedBackup | null>(null)
@@ -565,6 +566,45 @@ function App() {
     setBusy(false)
   }
 
+  const handleExportReport = async () => {
+    if (!supabase || !ownerIdRef.current) return
+    const ownerId = ownerIdRef.current
+    setBusy(true)
+    setReportMessage('Preparing your report…')
+    const [booksResult, researchResult, tasksResult] = await Promise.all([
+      supabase.from('books').select('id,title,status,notes,created_at,updated_at').eq('owner_id', ownerId).is('archived_at', null),
+      supabase.from('research_records').select('book_id,record_type,title,source_name,source_url,finding,evidence,researched_at').eq('owner_id', ownerId).is('archived_at', null),
+      supabase.from('tasks').select('book_id,title,status,due_at,created_at').eq('owner_id', ownerId).is('archived_at', null),
+    ])
+    if (ownerIdRef.current !== ownerId) { setBusy(false); setReportMessage(''); return }
+    if (booksResult.error || researchResult.error || tasksResult.error) {
+      setReportMessage('The report could not be prepared. Please try again.')
+      setBusy(false)
+      return
+    }
+    const bookTitles = new Map((booksResult.data ?? []).map((book) => [book.id, book.title]))
+    const rows: (string | number | null)[][] = [['Record type', 'Book', 'Stage or status', 'Title', 'Notes or finding', 'Source', 'Source link', 'Observed position', 'Record date', 'Due date']]
+    for (const book of booksResult.data ?? []) rows.push(['Book', book.title, book.status, book.title, book.notes, '', '', '', book.updated_at, ''])
+    for (const record of researchResult.data ?? []) rows.push([record.record_type, bookTitles.get(record.book_id ?? '') ?? '', '', record.title, record.finding, record.source_name, record.source_url, typeof record.evidence?.observed_position === 'number' ? record.evidence.observed_position : '', record.researched_at, ''])
+    for (const task of tasksResult.data ?? []) rows.push(['Checklist', bookTitles.get(task.book_id ?? '') ?? '', task.status, task.title, '', '', '', '', task.created_at, task.due_at])
+    const csvCell = (value: string | number | null) => {
+      let cell = String(value ?? '')
+      if (/^[\s]*[=+\-@\t\r]/.test(cell)) cell = `'${cell}`
+      return `"${cell.replaceAll('"', '""')}"`
+    }
+    const csv = `\uFEFF${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}`
+    const href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = href
+    link.download = `bmp-kdp-studio-report-${new Date().toISOString().slice(0, 10)}.csv`
+    document.body.append(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(href), 1000)
+    setReportMessage('Report downloaded. It includes active books, research notes, and checklist items.')
+    setBusy(false)
+  }
+
   const handleReadBackup = async (file: File | undefined) => {
     setRestoreData(null)
     setRestoreDuplicates([])
@@ -720,9 +760,10 @@ function App() {
         <section className="workspace" aria-labelledby="workspace-title">
           <div className="workspace-heading">
             <div><p className="eyebrow">Your publishing workspace</p><h1 id="workspace-title">A clear view of your books.</h1><p className="intro">Start with the ideas you’re researching. Move each book forward when you’re ready.</p></div>
-            <div className="workspace-actions"><button className="secondary-button" type="button" onClick={() => void handleExportBackup()} disabled={busy}>Download backup</button><button className="secondary-button" type="button" onClick={() => { setShowRestore((current) => !current); setRestoreError(''); setRestoreMessage('') }} disabled={busy}>{showRestore ? 'Close restore' : 'Restore backup'}</button><button className="primary-button add-book-button" type="button" onClick={() => setShowNewBook((current) => !current)}>{showNewBook ? 'Close form' : '+ Add a book'}</button></div>
+            <div className="workspace-actions"><button className="secondary-button" type="button" onClick={() => void handleExportBackup()} disabled={busy}>Download backup</button><button className="secondary-button" type="button" onClick={() => { setShowRestore((current) => !current); setRestoreError(''); setRestoreMessage('') }} disabled={busy}>{showRestore ? 'Close restore' : 'Restore backup'}</button><button className="secondary-button" type="button" onClick={() => void handleExportReport()} disabled={busy}>Download report</button><button className="primary-button add-book-button" type="button" onClick={() => setShowNewBook((current) => !current)}>{showNewBook ? 'Close form' : '+ Add a book'}</button></div>
           </div>
           {backupMessage && <p className="form-message" role="status">{backupMessage}</p>}
+          {reportMessage && <p className="form-message" role="status">{reportMessage}</p>}
           {showRestore && <section className="restore-panel" aria-labelledby="restore-title">
             <div><p className="eyebrow">Data recovery</p><h2 id="restore-title">Restore a Studio backup</h2><p>Choose a JSON backup downloaded from this Studio. We’ll preview the records and skip book titles already in your bookshelf.</p></div>
             <label className="restore-file">Backup file<input type="file" accept="application/json,.json" onChange={(event) => void handleReadBackup(event.target.files?.[0])} disabled={busy} /></label>
