@@ -26,7 +26,8 @@
 - PR #7 structured JSON backup export merged at `fe7c095`; CI passed and the live app returned HTTP 200. Export includes the owner's structured records but excludes Drive contents and credentials.
 - Next batch adds restore of version 1 Studio JSON backups: preview/validation, duplicate title detection, explicit apply, import batch records, and soft-archive undo. The feature accepts books, research notes, and checklist items; Drive references and activity history are not restored.
 - Restore batch passed `npm run lint`, `npm run build`, `npm test` (the existing smoke test), and `git diff --check` locally; PR #8 merged at `b938e28`, GitHub Actions and the Cloudflare preview deployment passed.
-- A manual CSV report is the current batch. It exports active books, research notes, and checklist items and escapes spreadsheet formula prefixes. Next: dedicated book details, then Drive only after Google OAuth and dedicated-folder setup. AI support remains later, scheduled automation stays deferred.
+- Manual CSV reports merged at `77ca850` after CI passed; export includes active books, research notes, and checklist items and escapes spreadsheet formula prefixes.
+- Current batch adds a downloadable research prompt per book. It stays local until the owner chooses to use it with an outside AI service; no provider key or API cost is required. Next: dedicated book details, then Drive only after Google OAuth and dedicated-folder setup. Scheduled automation stays deferred.
 
 ## Recovery reminder
 

@@ -605,6 +605,20 @@ function App() {
     setBusy(false)
   }
 
+  const handleDownloadResearchPrompt = (book: Book) => {
+    const prompt = `You are a careful research assistant helping plan a Kindle Direct Publishing book.\n\nWorking title or topic: ${book.title}\nOwner notes: ${book.notes || 'None provided'}\n\nResearch the topic using public, currently available sources. Do not claim access to private Amazon data or invent sales, search-volume, ranking, or competition numbers. Separate observed facts from estimates and hypotheses. For every factual claim, include the direct source URL, page or publisher name, and the date checked. If you cannot verify something, say so.\n\nPlease prepare:\n1. A short audience and reader-needs summary.\n2. Three possible book angles, with evidence and uncertainty for each.\n3. A small set of relevant search phrases, explaining how each was derived and what still needs manual marketplace checking.\n4. A few comparable public listings or books, if reliably identifiable, with source links and a brief factual comparison.\n5. Any content, policy, or rights questions the owner should check before creating a book.\n\nKeep the output practical and concise. Do not write the manuscript, make publishing decisions, access accounts, or present estimates as verified results. The owner will manually check the sources and decide what to use.`
+    const fileName = book.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'book'
+    const href = URL.createObjectURL(new Blob([prompt], { type: 'text/plain;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = href
+    link.download = `bmp-research-prompt-${fileName}.txt`
+    document.body.append(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(href), 1000)
+    setReportMessage('Research prompt downloaded. You choose whether to share it with an AI service.')
+  }
+
   const handleReadBackup = async (file: File | undefined) => {
     setRestoreData(null)
     setRestoreDuplicates([])
@@ -799,6 +813,7 @@ function App() {
               <h3>{book.title}</h3>
               {book.notes && <p className="book-notes">{book.notes}</p>}
               <label className="stage-select">Move to<select value={bookStatuses.some((status) => status.value === book.status) ? book.status : 'idea'} onChange={(event) => void handleStatusChange(book, event.target.value as BookStatus)}>{bookStatuses.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}</select></label>
+              <button className="text-button research-toggle" type="button" onClick={() => handleDownloadResearchPrompt(book)}>Download AI research prompt</button>
               <button className="text-button research-toggle" type="button" onClick={() => void handleLoadResearch(book)}>{researchBookId === book.id ? 'Hide research notes' : 'Research notes'}</button>
               {researchBookId === book.id && <div className="research-panel">
                 <div className="research-tabs"><button className={researchKind === 'source_note' ? 'active' : ''} type="button" onClick={() => void handleLoadResearch(book, false, 'source_note')}>Research notes</button><button className={researchKind === 'keyword_observation' ? 'active' : ''} type="button" onClick={() => void handleLoadResearch(book, false, 'keyword_observation')}>Keyword checks</button></div>
