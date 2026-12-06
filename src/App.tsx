@@ -56,6 +56,7 @@ function App() {
   const [researchSource, setResearchSource] = useState('')
   const [researchUrl, setResearchUrl] = useState('')
   const [researchFinding, setResearchFinding] = useState('')
+  const [showArchivedResearch, setShowArchivedResearch] = useState(false)
   const ownerIdRef = useRef<string | null>(null)
   const bookLoadIdRef = useRef(0)
   const researchLoadIdRef = useRef(0)
@@ -276,7 +277,7 @@ function App() {
     setView('signed-out')
   }
 
-  const handleLoadResearch = async (book: Book) => {
+  const handleLoadResearch = async (book: Book, includeArchived = false) => {
     if (!supabase || !ownerIdRef.current) return
     if (researchBookId === book.id) {
       researchBookIdRef.current = null
@@ -293,17 +294,35 @@ function App() {
     setResearchLoading(true)
     setResearchError('')
     setResearchRecords([])
+    setShowArchivedResearch(includeArchived)
     const ownerId = ownerIdRef.current
-    const { data, error } = await supabase.from('research_records')
+    let query = supabase.from('research_records')
       .select('id,book_id,title,source_name,source_url,finding,researched_at,archived_at')
       .eq('owner_id', ownerId)
       .eq('book_id', book.id)
-      .is('archived_at', null)
-      .order('researched_at', { ascending: false })
+    query = includeArchived ? query.not('archived_at', 'is', null) : query.is('archived_at', null)
+    const { data, error } = await query.order('researched_at', { ascending: false })
     if (ownerIdRef.current !== ownerId || researchBookIdRef.current !== book.id || requestId !== researchLoadIdRef.current) return
     if (error) setResearchError('Research notes could not load. Please try again.')
     else setResearchRecords((data ?? []) as ResearchRecord[])
     setResearchLoading(false)
+  }
+
+  const handleArchiveResearch = async (record: ResearchRecord) => {
+    if (!supabase || !ownerIdRef.current) return
+    const ownerId = ownerIdRef.current
+    const nextArchivedAt = record.archived_at ? null : new Date().toISOString()
+    setResearchError('')
+    const { error } = await supabase.from('research_records')
+      .update({ archived_at: nextArchivedAt })
+      .eq('id', record.id)
+      .eq('owner_id', ownerId)
+    if (ownerIdRef.current !== ownerId) return
+    if (error) {
+      setResearchError('This note could not be updated. Please try again.')
+      return
+    }
+    setResearchRecords((current) => current.filter((item) => item.id !== record.id))
   }
 
   const handleCreateResearch = async (event: FormEvent<HTMLFormElement>) => {
@@ -337,17 +356,18 @@ function App() {
     }
     if (error) setResearchError('The research note could not be saved. Please try again.')
     else {
+      setShowArchivedResearch(false)
       setResearchTitle('')
       setResearchSource('')
       setResearchUrl('')
       setResearchFinding('')
       const requestId = ++researchLoadIdRef.current
-      const { data, error: reloadError } = await supabase.from('research_records')
+      let refreshQuery = supabase.from('research_records')
         .select('id,book_id,title,source_name,source_url,finding,researched_at,archived_at')
         .eq('owner_id', ownerId)
         .eq('book_id', researchBookId)
-        .is('archived_at', null)
-        .order('researched_at', { ascending: false })
+      refreshQuery = refreshQuery.is('archived_at', null)
+      const { data, error: reloadError } = await refreshQuery.order('researched_at', { ascending: false })
       if (ownerIdRef.current === ownerId && researchBookIdRef.current === researchBookId && requestId === researchLoadIdRef.current) {
         if (reloadError) setResearchError('The note was saved, but the list could not refresh. Reopen research notes to reload it.')
         else setResearchRecords((data ?? []) as ResearchRecord[])
@@ -409,8 +429,10 @@ function App() {
                   {!record.source_name && record.source_url && <p className="research-source"><a href={record.source_url} target="_blank" rel="noreferrer">Open source</a></p>}
                   <p>{record.finding}</p>
                   <time dateTime={record.researched_at}>{new Date(record.researched_at).toLocaleDateString()}</time>
+                  <button className="text-button archive-research" type="button" onClick={() => void handleArchiveResearch(record)}>{record.archived_at ? 'Restore note' : 'Archive note'}</button>
                 </article>) : <p>No saved notes yet. Add the source and what you found below.</p>}
                 {researchError && <p className="inline-error" role="alert">{researchError}</p>}
+                <button className="text-button archived-toggle" type="button" onClick={() => void handleLoadResearch(book, !showArchivedResearch)}>{showArchivedResearch ? 'Show active notes' : 'View archived notes'}</button>
                 <form className="research-form" onSubmit={(event) => void handleCreateResearch(event)}>
                   <label>Note title<input maxLength={160} required value={researchTitle} onChange={(event) => setResearchTitle(event.target.value)} placeholder="What did you research?" /></label>
                   <label>Source name (optional)<input maxLength={160} value={researchSource} onChange={(event) => setResearchSource(event.target.value)} placeholder="For example, Amazon search" /></label>
@@ -450,5 +472,6 @@ function App() {
 }
 
 export default App
+
 
 
