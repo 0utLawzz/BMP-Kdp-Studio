@@ -20,9 +20,9 @@ Build Drive consent and file/folder references after the owner configures Google
 
 Available now: per-book production checklist items with optional due date, complete/undo, and archive/restore; download a versioned JSON backup; preview and restore Studio backup JSON with validation, duplicate-title checks, owner confirmation, import batches, and soft-archive undo; download active books, research notes, and checklist items as a simple CSV report. The restore is intentionally limited to books, research notes, and checklist items; Drive links and activity history are excluded. The owner still creates, writes, formats, and publishes books manually. No ads or promotions.
 
-## Phase 5 — AI-assisted research and reporting
+## Phase 5 — AI-assisted research and reporting: owner-controlled starter available
 
-Only after the manual workflow is useful: add opt-in AI assistance for research summaries, source verification, keyword monitoring, and reports. Add cost controls, citations/source links, clear uncertainty, and owner review. Do not make AI a blocker for normal use.
+Available starter: download a per-book research prompt with evidence/citation requirements, uncertainty labels, and owner review instructions. The app does not send book data to an AI provider; the owner chooses whether to use the downloaded prompt elsewhere. Later, if desired, add an in-app AI integration only after the owner chooses a provider and controls its key and cost. Include citations, uncertainty, and manual review. Do not make AI a blocker for normal use.
 
 ## Later or deferred
 
