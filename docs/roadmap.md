@@ -8,9 +8,9 @@ React/Vite/TypeScript app shell, Supabase authentication and owner allowlist, RL
 
 ## Phase 2 — Research workspace: core manual workflow implemented
 
-- Available now: expand a book card to add/review linked source notes and manual keyword observations with source name, optional source URL, finding, observation date, and optional approximate position; archive records and view/restore them later.
+- Available now: expand a book card to add/review linked source notes and manual keyword observations with source name, optional source URL, finding, observation date, and optional approximate position; see changes against the previous recorded position; archive records and view/restore them later.
 - Manual entry only; there is no automatic Amazon/SelfPub Go scraping.
-- Later: dedicated book detail view and simple comparisons/reports across dated keyword observations.
+- Later: dedicated book detail view and downloadable/simple reports across dated keyword observations.
 
 ## Phase 3 — Drive and file references: owner setup needed
 
@@ -40,5 +40,6 @@ Only after the manual workflow is useful: add opt-in AI assistance for research 
 5. Tell the developer “Google sign-in and Drive setup are ready.” We’ll verify the OAuth flow and then implement Drive references using the narrowest practical permission.
 
 If any step displays an error, send a screenshot with secrets and tokens hidden. Never paste OAuth secrets, reset links, access tokens, or service-role keys into chat or GitHub.
+
 
 
