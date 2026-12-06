@@ -18,7 +18,7 @@ Build Drive consent and file/folder references after the owner configures Google
 
 ## Phase 4 — Planning helpers: first slice implemented
 
-Available now: per-book production checklist items with optional due date, complete/undo, and archive/restore. The owner still creates, writes, formats, and publishes books manually. Later add simple manual report export. No ads or promotions.
+Available now: per-book production checklist items with optional due date, complete/undo, and archive/restore; download a versioned JSON backup of structured records. The owner still creates, writes, formats, and publishes books manually. Later add simple manual report export and an import/restore flow with preview, validation, duplicate checks, owner approval, batch tracking, and rollback. No ads or promotions.
 
 ## Phase 5 — AI-assisted research and reporting
 
@@ -40,6 +40,7 @@ Only after the manual workflow is useful: add opt-in AI assistance for research 
 5. Tell the developer “Google sign-in and Drive setup are ready.” We’ll verify the OAuth flow and then implement Drive references using the narrowest practical permission.
 
 If any step displays an error, send a screenshot with secrets and tokens hidden. Never paste OAuth secrets, reset links, access tokens, or service-role keys into chat or GitHub.
+
 
 
 

@@ -42,7 +42,10 @@ No previous 15-book data or KDP Hub structure will be imported. When import tool
 
 Keep independent database exports outside Supabase and organize Drive backups separately. Supabase Free can pause inactive projects and does not provide automatic backups; export availability/retention can change by plan. Recovery: resume or recreate Supabase, apply checked-in migrations, restore a known-good database export, confirm the owner allowlist and RLS, then reconcile Drive IDs against the dedicated root. Test recovery using a copy before relying on it.
 
+The app's owner-only **Download backup** action exports the current structured tables (books, research, tasks, Drive references, import batches, activity log) as a versioned JSON file to the owner's device. Store it in a private location. It does not include Drive document bytes or credentials. This is a convenient copy, not an automated backup service or verified restore workflow.
+
 ## Hosting and operations
 
 Cloudflare Pages serves the static build and connects to GitHub `main`; current app URL is `https://bmp-kdp-studio.pages.dev/`. Supabase remains database/auth. GitHub Actions runs lint, typecheck, and build. Cloudflare Pages free limits, build limits, bandwidth/function limits, current acceptable-use terms, and commercial eligibility should be reviewed before relying on the free tier. Avoid provider-specific code so the static site can move if needed. No scheduled jobs, AI credentials, or production secrets are configured.
+
 

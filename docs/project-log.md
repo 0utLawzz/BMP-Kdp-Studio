@@ -22,11 +22,14 @@
 - PR #4 merged at `43ace78` after CI passed, adding manual keyword observations and community guidance. GitHub's private vulnerability reporting setting and a license selection remain owner decisions.
 - Keyword position comparison merged at `719aba4` after CI passed (PR #5).
 - Per-book manual production checklist is the next local batch, using existing `tasks` table with RLS; no schema migration planned.
-- Next: merge checklist after CI; then continue Drive after owner OAuth steps. Manual report export and AI support remain later phases; schedule automation stays deferred.
+- PR #6 production checklist merged at `dd86369` after CI passed. The live app returned HTTP 200 after deployment.
+- A structured JSON backup download is the next batch. It will export owner-scoped records to the owner's device and exclude Drive document contents and credentials.
+- Next: merge backup export after CI; then continue Drive after owner OAuth steps. A safe import/restore UX, manual reports, and AI support remain later phases; schedule automation stays deferred.
 
 ## Recovery reminder
 
 Keep independent database exports and Drive copies. Supabase Free may pause inactive projects and has no automatic backup service. See `docs/architecture.md` for the manual recovery outline.
+
 
 
 

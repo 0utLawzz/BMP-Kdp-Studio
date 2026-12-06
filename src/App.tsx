@@ -52,6 +52,7 @@ function App() {
   const [books, setBooks] = useState<Book[]>([])
   const [booksLoading, setBooksLoading] = useState(false)
   const [bookError, setBookError] = useState('')
+  const [backupMessage, setBackupMessage] = useState('')
   const [search, setSearch] = useState('')
   const [showNewBook, setShowNewBook] = useState(false)
   const [newTitle, setNewTitle] = useState('')
@@ -502,6 +503,56 @@ function App() {
     else setBookTasks((current) => current.map((item) => item.id === task.id ? { ...item, ...changes } : item))
   }
 
+  const handleExportBackup = async () => {
+    if (!supabase || !ownerIdRef.current) return
+    const ownerId = ownerIdRef.current
+    setBusy(true)
+    setBackupMessage('Preparing your download…')
+    const [booksResult, researchResult, tasksResult, filesResult, importsResult, activityResult] = await Promise.all([
+      supabase.from('books').select('*').eq('owner_id', ownerId),
+      supabase.from('research_records').select('*').eq('owner_id', ownerId),
+      supabase.from('tasks').select('*').eq('owner_id', ownerId),
+      supabase.from('drive_files').select('*').eq('owner_id', ownerId),
+      supabase.from('import_batches').select('*').eq('owner_id', ownerId),
+      supabase.from('activity_log').select('*').eq('owner_id', ownerId),
+    ])
+    if (ownerIdRef.current !== ownerId) {
+      setBusy(false)
+      setBackupMessage('')
+      return
+    }
+    const failed = [booksResult, researchResult, tasksResult, filesResult, importsResult, activityResult].some((result) => result.error)
+    if (failed) {
+      setBackupMessage('Backup could not be prepared. Please try again.')
+      setBusy(false)
+      return
+    }
+    const backup = {
+      format: 'bright-mindful-pages-kdp-studio-backup',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      records: {
+        books: booksResult.data ?? [],
+        research_records: researchResult.data ?? [],
+        tasks: tasksResult.data ?? [],
+        drive_files: filesResult.data ?? [],
+        import_batches: importsResult.data ?? [],
+        activity_log: activityResult.data ?? [],
+      },
+    }
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
+    const href = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = href
+    link.download = `bmp-kdp-studio-backup-${new Date().toISOString().slice(0, 10)}.json`
+    document.body.append(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(href), 1000)
+    setBackupMessage('Backup downloaded. Store it somewhere private and safe.')
+    setBusy(false)
+  }
+
   return (
     <main className="studio-shell">
       <header className="topbar">
@@ -518,8 +569,9 @@ function App() {
         <section className="workspace" aria-labelledby="workspace-title">
           <div className="workspace-heading">
             <div><p className="eyebrow">Your publishing workspace</p><h1 id="workspace-title">A clear view of your books.</h1><p className="intro">Start with the ideas you’re researching. Move each book forward when you’re ready.</p></div>
-            <button className="primary-button add-book-button" type="button" onClick={() => setShowNewBook((current) => !current)}>{showNewBook ? 'Close form' : '+ Add a book'}</button>
+            <div className="workspace-actions"><button className="secondary-button" type="button" onClick={() => void handleExportBackup()} disabled={busy}>{busy ? 'Please wait…' : 'Download backup'}</button><button className="primary-button add-book-button" type="button" onClick={() => setShowNewBook((current) => !current)}>{showNewBook ? 'Close form' : '+ Add a book'}</button></div>
           </div>
+          {backupMessage && <p className="form-message" role="status">{backupMessage}</p>}
 
           <div className="stat-grid" aria-label="Book summary">
             <article className="stat-card stat-card-violet"><span>ALL BOOKS</span><strong>{counts.total}</strong></article>
@@ -624,6 +676,7 @@ function App() {
 }
 
 export default App
+
 
 
 
