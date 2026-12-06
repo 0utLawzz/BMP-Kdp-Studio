@@ -9,6 +9,7 @@ React/Vite/TypeScript app shell, Supabase authentication and owner allowlist, RL
 ## Phase 2 — Research workspace: core manual workflow implemented
 
 - Available now: expand a book card to add/review linked source notes and manual keyword observations with source name, optional source URL, finding, observation date, and optional approximate position; see changes against the previous recorded position; archive records and view/restore them later.
+- Book records can be edited and soft-archived/restored from a separate bookshelf view.
 - Manual entry only; there is no automatic Amazon/SelfPub Go scraping.
 - Later: dedicated book detail view and downloadable/simple reports across dated keyword observations.
 
@@ -27,6 +28,7 @@ Available starter: download a per-book research prompt with evidence/citation re
 ## Later or deferred
 
 - CSV import and full import-history browser: deferred; current import accepts only the Studio's own version 1 JSON backup format and undo targets the newest applied import.
+- In-app AI provider connection: deferred until the owner chooses a provider and accepts its cost/data-sharing terms; a local prompt download is available now.
 - Scheduled automation: deferred until the owner asks and quotas, retry handling, cost, and failure notices are clear.
 - Old 15-book data and KDP Hub structure: discard; no migration.
 - Ads, promotions, team roles, public signup, assumed third-party APIs: out of scope.

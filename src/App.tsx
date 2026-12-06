@@ -68,6 +68,10 @@ function App() {
   const [latestImportId, setLatestImportId] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [showNewBook, setShowNewBook] = useState(false)
+  const [showArchivedBooks, setShowArchivedBooks] = useState(false)
+  const [editingBookId, setEditingBookId] = useState<string | null>(null)
+  const [editBookTitle, setEditBookTitle] = useState('')
+  const [editBookNotes, setEditBookNotes] = useState('')
   const [newTitle, setNewTitle] = useState('')
   const [newNotes, setNewNotes] = useState('')
   const [newStatus, setNewStatus] = useState<BookStatus>('idea')
@@ -97,17 +101,17 @@ function App() {
   const taskLoadIdRef = useRef(0)
   const authRunRef = useRef(0)
 
-  const loadBooks = async (ownerId = ownerIdRef.current) => {
+  const loadBooks = async (ownerId = ownerIdRef.current, includeArchived = false) => {
     if (!supabase || !ownerId) return
     const requestId = ++bookLoadIdRef.current
     setBooksLoading(true)
     setBookError('')
-    const { data, error } = await supabase
+    let query = supabase
       .from('books')
-      .select('id,title,status,notes,created_at,updated_at')
+      .select('id,title,status,notes,created_at,updated_at,archived_at')
       .eq('owner_id', ownerId)
-      .is('archived_at', null)
-      .order('updated_at', { ascending: false })
+    query = includeArchived ? query.not('archived_at', 'is', null) : query.is('archived_at', null)
+    const { data, error } = await query.order('updated_at', { ascending: false })
     if (requestId !== bookLoadIdRef.current || ownerIdRef.current !== ownerId) return
     if (error) {
       setBookError('Your book list could not load. Please try again.')
@@ -126,6 +130,8 @@ function App() {
       ownerIdRef.current = null
       bookLoadIdRef.current += 1
       setBooks([])
+      setShowArchivedBooks(false)
+      setEditingBookId(null)
       setResearchRecords([])
       setBookTasks([])
       setTaskBookId(null)
@@ -313,6 +319,46 @@ function App() {
     } else {
       setBooks((current) => current.map((item) => item.id === book.id ? { ...item, status, updated_at: new Date().toISOString() } : item))
     }
+  }
+
+  const handleStartBookEdit = (book: Book) => {
+    setEditingBookId(book.id)
+    setEditBookTitle(book.title)
+    setEditBookNotes(book.notes)
+  }
+
+  const handleSaveBookEdit = async (event: FormEvent<HTMLFormElement>, book: Book) => {
+    event.preventDefault()
+    if (!supabase || !ownerIdRef.current) return
+    const ownerId = ownerIdRef.current
+    const title = editBookTitle.trim()
+    if (!title) return
+    setBusy(true)
+    const { error } = await supabase.from('books').update({ title, notes: editBookNotes.trim(), updated_at: new Date().toISOString() }).eq('id', book.id).eq('owner_id', ownerId)
+    if (ownerIdRef.current !== ownerId) { setBusy(false); return }
+    if (error) setBookError('The book details could not be saved. Please try again.')
+    else {
+      setBooks((current) => current.map((item) => item.id === book.id ? { ...item, title, notes: editBookNotes.trim(), updated_at: new Date().toISOString() } : item))
+      setEditingBookId(null)
+      setBookError('')
+    }
+    setBusy(false)
+  }
+
+  const handleToggleBookArchive = async (book: Book) => {
+    if (!supabase || !ownerIdRef.current) return
+    const ownerId = ownerIdRef.current
+    const archivedAt = book.archived_at ? null : new Date().toISOString()
+    setBusy(true)
+    const { error } = await supabase.from('books').update({ archived_at: archivedAt, updated_at: new Date().toISOString() }).eq('id', book.id).eq('owner_id', ownerId)
+    if (ownerIdRef.current !== ownerId) { setBusy(false); return }
+    if (error) setBookError(`The book could not be ${archivedAt ? 'archived' : 'restored'}. Please try again.`)
+    else {
+      setBooks((current) => current.filter((item) => item.id !== book.id))
+      setBookError('')
+      void loadBooks(ownerId, showArchivedBooks)
+    }
+    setBusy(false)
   }
 
   const handleSignOut = async () => {
@@ -774,7 +820,7 @@ function App() {
         <section className="workspace" aria-labelledby="workspace-title">
           <div className="workspace-heading">
             <div><p className="eyebrow">Your publishing workspace</p><h1 id="workspace-title">A clear view of your books.</h1><p className="intro">Start with the ideas you’re researching. Move each book forward when you’re ready.</p></div>
-            <div className="workspace-actions"><button className="secondary-button" type="button" onClick={() => void handleExportBackup()} disabled={busy}>Download backup</button><button className="secondary-button" type="button" onClick={() => { setShowRestore((current) => !current); setRestoreError(''); setRestoreMessage('') }} disabled={busy}>{showRestore ? 'Close restore' : 'Restore backup'}</button><button className="secondary-button" type="button" onClick={() => void handleExportReport()} disabled={busy}>Download report</button><button className="primary-button add-book-button" type="button" onClick={() => setShowNewBook((current) => !current)}>{showNewBook ? 'Close form' : '+ Add a book'}</button></div>
+            <div className="workspace-actions"><button className="secondary-button" type="button" onClick={() => void handleExportBackup()} disabled={busy}>Download backup</button><button className="secondary-button" type="button" onClick={() => { setShowRestore((current) => !current); setRestoreError(''); setRestoreMessage('') }} disabled={busy}>{showRestore ? 'Close restore' : 'Restore backup'}</button><button className="secondary-button" type="button" onClick={() => void handleExportReport()} disabled={busy}>Download report</button>{!showArchivedBooks && <button className="primary-button add-book-button" type="button" onClick={() => setShowNewBook((current) => !current)}>{showNewBook ? 'Close form' : '+ Add a book'}</button>}</div>
           </div>
           {backupMessage && <p className="form-message" role="status">{backupMessage}</p>}
           {reportMessage && <p className="form-message" role="status">{reportMessage}</p>}
@@ -788,12 +834,12 @@ function App() {
             <p className="restore-warning">Restore adds records; it does not overwrite existing books. Undo archives the imported records so you can recover them later.</p>
           </section>}
 
-          <div className="stat-grid" aria-label="Book summary">
+          {!showArchivedBooks && <div className="stat-grid" aria-label="Book summary">
             <article className="stat-card stat-card-violet"><span>ALL BOOKS</span><strong>{counts.total}</strong></article>
             <article className="stat-card stat-card-mint"><span>IN RESEARCH</span><strong>{counts.researching}</strong></article>
             <article className="stat-card stat-card-sun"><span>IN PRODUCTION</span><strong>{counts.inProduction}</strong></article>
             <article className="stat-card stat-card-coral"><span>PUBLISHED</span><strong>{counts.published}</strong></article>
-          </div>
+          </div>}
 
           {showNewBook && <form className="book-form" onSubmit={(event) => void handleCreateBook(event)}>
             <div className="form-heading"><div><p className="eyebrow">New record</p><h2>Add a book idea</h2></div></div>
@@ -805,14 +851,17 @@ function App() {
             <div className="form-footer"><span>Only you can see this record.</span><button className="primary-button" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save book'}</button></div>
           </form>}
 
-          <div className="books-heading"><div><p className="eyebrow">The bookshelf</p><h2>Your books</h2></div><label className="search-field"><span className="sr-only">Search books</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search your books" /></label></div>
+          <div className="books-heading"><div><p className="eyebrow">The bookshelf</p><h2>{showArchivedBooks ? 'Archived books' : 'Your books'}</h2><button className="text-button" type="button" onClick={() => { const next = !showArchivedBooks; setShowArchivedBooks(next); setShowNewBook(false); setEditingBookId(null); void loadBooks(ownerIdRef.current, next) }}>{showArchivedBooks ? 'Show active books' : 'View archived books'}</button></div><label className="search-field"><span className="sr-only">Search books</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search your books" /></label></div>
           {bookError && <p className="inline-error" role="alert">{bookError} {bookError.startsWith('Your book list') && <button className="text-button" type="button" onClick={() => void loadBooks()}>Try again</button>}</p>}
           {booksLoading ? <div className="empty-state" role="status"><strong>Loading your bookshelf…</strong></div> : filteredBooks.length ? (
             <div className="book-grid">{filteredBooks.map((book) => <article className="book-card" key={book.id}>
               <div className="book-card-top"><span className={`book-status status-${book.status}`}>{bookStatuses.find((status) => status.value === book.status)?.label ?? book.status}</span><span className="book-date">UPDATED {new Date(book.updated_at).toLocaleDateString()}</span></div>
               <h3>{book.title}</h3>
               {book.notes && <p className="book-notes">{book.notes}</p>}
-              <label className="stage-select">Move to<select value={bookStatuses.some((status) => status.value === book.status) ? book.status : 'idea'} onChange={(event) => void handleStatusChange(book, event.target.value as BookStatus)}>{bookStatuses.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}</select></label>
+              {!showArchivedBooks && <label className="stage-select">Move to<select value={bookStatuses.some((status) => status.value === book.status) ? book.status : 'idea'} onChange={(event) => void handleStatusChange(book, event.target.value as BookStatus)}>{bookStatuses.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}</select></label>}
+              {editingBookId === book.id && <form className="book-edit-form" onSubmit={(event) => void handleSaveBookEdit(event, book)}><label>Book title<input maxLength={160} required value={editBookTitle} onChange={(event) => setEditBookTitle(event.target.value)} /></label><label>Notes<textarea rows={3} maxLength={2000} value={editBookNotes} onChange={(event) => setEditBookNotes(event.target.value)} /></label><div><button className="secondary-button" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save details'}</button><button className="text-button" type="button" onClick={() => setEditingBookId(null)}>Cancel</button></div></form>}
+              {!showArchivedBooks && <button className="text-button research-toggle" type="button" onClick={() => handleStartBookEdit(book)}>Edit title or notes</button>}
+              <button className="text-button research-toggle" type="button" onClick={() => void handleToggleBookArchive(book)} disabled={busy}>{book.archived_at ? 'Restore book' : 'Archive book'}</button>
               <button className="text-button research-toggle" type="button" onClick={() => handleDownloadResearchPrompt(book)}>Download AI research prompt</button>
               <button className="text-button research-toggle" type="button" onClick={() => void handleLoadResearch(book)}>{researchBookId === book.id ? 'Hide research notes' : 'Research notes'}</button>
               {researchBookId === book.id && <div className="research-panel">
@@ -863,7 +912,7 @@ function App() {
               </div>}
             </article>)}</div>
           ) : (
-            <div className="empty-state"><div className="empty-mark" aria-hidden="true">✳</div><h3>{search ? 'No books match that search.' : 'Your bookshelf is ready.'}</h3><p>{search ? 'Try a different title or clear the search.' : 'Add one idea you’re exploring. You can change its stage as your research develops.'}</p>{!search && <button className="secondary-button" type="button" onClick={() => setShowNewBook(true)}>Add your first book</button>}</div>
+            <div className="empty-state"><div className="empty-mark" aria-hidden="true">✳</div><h3>{search ? 'No books match that search.' : showArchivedBooks ? 'No archived books.' : 'Your bookshelf is ready.'}</h3><p>{search ? 'Try a different title or clear the search.' : showArchivedBooks ? 'Archived ideas stay here until you restore them.' : 'Add one idea you’re exploring. You can change its stage as your research develops.'}</p>{!search && !showArchivedBooks && <button className="secondary-button" type="button" onClick={() => setShowNewBook(true)}>Add your first book</button>}</div>
           )}
           <p className="workspace-footnote">Your book records are private. Nothing is sent to KDP or Google Drive from this screen.</p>
         </section>

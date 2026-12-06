@@ -27,7 +27,8 @@
 - Next batch adds restore of version 1 Studio JSON backups: preview/validation, duplicate title detection, explicit apply, import batch records, and soft-archive undo. The feature accepts books, research notes, and checklist items; Drive references and activity history are not restored.
 - Restore batch passed `npm run lint`, `npm run build`, `npm test` (the existing smoke test), and `git diff --check` locally; PR #8 merged at `b938e28`, GitHub Actions and the Cloudflare preview deployment passed.
 - Manual CSV reports merged at `77ca850` after CI passed; export includes active books, research notes, and checklist items and escapes spreadsheet formula prefixes.
-- Current batch adds a downloadable research prompt per book. It stays local until the owner chooses to use it with an outside AI service; no provider key or API cost is required. Next: dedicated book details, then Drive only after Google OAuth and dedicated-folder setup. Scheduled automation stays deferred.
+- PR #10 downloadable AI research prompt merged at `f4410cd` after CI and Cloudflare preview passed. The prompt stays local until the owner chooses to use it with an outside AI service; no provider key or API cost is required.
+- Current batch adds editing and soft archive/restore for book records. After this, Drive references are the next major phase, pending Google Cloud consent and the dedicated folder. Scheduled automation stays deferred.
 
 ## Recovery reminder
 
