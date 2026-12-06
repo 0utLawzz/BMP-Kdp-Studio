@@ -12,7 +12,8 @@ Phase 1 establishes a secure foundation only. It excludes feature dashboards, bo
 
 ## Current external setup
 
-- The private GitHub repository exists; the foundation source is being prepared for its first code push.
+- The private GitHub repository now contains the foundation source on `main`.
 - The Supabase project exists and the foundation schema migration is applied. The owner allowlist is empty; Auth providers and an owner account still need setup.
 - Google Cloud project, Google Drive root folder, Vercel project and deployment have not been created.
-- Vercel is connected, but deployment remains deferred until the remaining foundation checks and access configuration are ready.
+- The connected Vercel account is on Hobby. Its terms exclude commercial projects; deploy only after the account is on an eligible Pro/Enterprise plan or the hosting choice changes.
+
